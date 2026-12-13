@@ -90,14 +90,14 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-041 | Open the booking form from a click on the schedule, at the hour clicked | DONE — merged to `master` 2026-09-15 with `--no-ff` | `feat/click-schedule-to-book` |
 | TJ-042 | Constrain the schedule to 07:00–19:00 | SPLIT — passed 2026-09-15; see TJ-042a, TJ-042b | — |
 | TJ-042a | Refuse bookings outside 07:00–19:00 | DONE — merged to `master` 2026-09-15 with `--no-ff`; **one write path of three, see TJ-046** | `feat/booking-window-validation` |
-| TJ-042b | Make 07:00–19:00 the calendar's display window | BLOCKED — **user decision 2026-09-15: hold as-is** until the out-of-window count is known | — |
+| TJ-042b | Make 07:00–19:00 the calendar's display window | WITHDRAWN — **user decision 2026-12-14 (TJ-078): sessions may fall at any hour**, so there is no fixed window to display; the calendar keeps its 9–18 default that widens to fit | — |
 | TJ-043 | Give the schedule more horizontal room without moving the hour labels | SPLIT — design pass run and measured 2026-09-15; placement chosen; see TJ-043a, TJ-043b | — |
 | TJ-043a | Admin: date picker to a popover, summary to header chips, sidebar deleted | DONE — merged to `master` 2026-09-15 with `--no-ff` | `feat/schedule-full-width-admin` |
 | TJ-043b | Secretary: same treatment, plus the 1200px shell cap | DONE — merged to `master` 2026-09-15 with `--no-ff` | `feat/schedule-full-width-secretary` |
 | TJ-043c | Doctor: same treatment, plus the 1200px shell cap | DONE — merged to `master` 2026-09-15 with `--no-ff`; **runtime review owed** | `feat/schedule-full-width-doctor` |
 | TJ-044 | Make the reservation cards shorter | DONE — merged to `master` 2026-09-15 with `--no-ff` | `feat/shorter-reservation-cards` |
 | TJ-045 | The Add Reservation modal is unreachable on both dashboards | BACKLOG — found during TJ-041's first dispatch; needs a pass | — |
-| TJ-046 | The duplicate path still accepts any hour | BACKLOG — **narrowed 2026-09-15**: its `PUT` half is TJ-047a; only the duplicate route is left | — |
+| TJ-046 | The duplicate path still accepts any hour | BACKLOG — **narrowed 2026-09-15**: its `PUT` half is TJ-047a; only the duplicate route is left. **Re-scoped 2026-12-14 by TJ-078:** any hour is now allowed, so all that is left is the format and ends-by-midnight check (`checkSessionTime`) on the duplicate route | — |
 | TJ-047 | Edit an already-booked reservation | SPLIT — passed 2026-09-15; see TJ-047a, TJ-047b, TJ-047c | — |
 | TJ-047a | Validate the clinic window on the reschedule path, behind a shared helper | DONE — merged to `master` as `1a7157b` with `--no-ff`; **closes TJ-046's `PUT` bullet** | `feat/clinic-window-helper` |
 | TJ-047b | Admin: edit an already-booked reservation | DONE — merged as `b4ad040`; **runtime VERIFIED live 2026-09-15** | `feat/admin-edit-reservation` |
@@ -194,6 +194,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-075 | Top-menu links leave a patient file without the unsaved-changes prompt | DONE — task commit `ade81bd`, merged to `master` as `ae57e4d` with `--no-ff` on 2026-11-25 after the user's review; planner-verified and previewed; also fixes TJ-077 item 1; **pushed and deployed 2026-11-25 in `2883906`** | `fix/unsaved-guard-links` |
 | TJ-076 | Google reviews gone: the Places billing account is past due (403), and a failed fetch is cached for a day | DONE — task commit `7de04d1`, merged to `master` as `80f5c20` with `--no-ff` on 2026-11-25 at the user's request; planner-verified; reviews restored the same day; **pushed and deployed 2026-11-25 in `2883906`**, live-checked | `fix/reviews-dynamic-route` |
 | TJ-077 | Small fixes from the live QA (TJ-074) | BACKLOG — five items, no planning pass | — |
+| TJ-078 | Book at any hour: drop the 07:00–19:00 refusal | READY — planned 2026-12-14 | `feat/any-hour-bookings` |
 
 ---
 
@@ -27061,3 +27062,136 @@ export default function StaffModal({ title, onClose, children, footer, wide, clo
 3. **Blog Archive asks nothing:** Archive in the blog list acts at once, while every other Archive asks first (TJ-069b2).
 4. **History over-reports an edit:** after a name-only edit, it reads "Updated name, phone1, phone2" (the phones were unchanged, as the SQL check confirmed). The diff must compare values, not the fields sent.
 5. **"Last visit" takes the check-out date, not the session's date:** a session dated Dec 2, checked out on Nov 25, set Last visit to Nov 25. On a normal day the two match. Decide at planning whether the session date is meant.
+
+### TJ-078 — Book at any hour: drop the 07:00–19:00 refusal
+
+- **Status:** READY
+- **Branch:** `feat/any-hour-bookings`
+- **Why:** User request, 2026-12-14. Booking a one-hour session at **18:25** on Dec 15 was refused with "The clinic is open 7:00–19:00. A one-hour session must start between 7:00 and 18:00." The user wants sessions before opening and after closing to save, with the schedule widening to show them.
+  - **The widening already exists.** `computeHourRange` in `src/app/components/Calendar.tsx` starts at 9–18 and moves `minHour` / `maxHour` out to any reservation's start hour and last occupied hour. The admin, secretary and doctor dashboards all render that one component. **No calendar change is needed.**
+  - **The refusal is server-side.** `checkClinicWindow` in `src/lib/clinicHours.ts` refuses a start before 07:00 or an end after 19:00. `POST /api/reservations` (create) and `PUT /api/reservations/[id]` (edit) both call it. The banner in the user's screenshot is the POST route's 400.
+  - **The two edit screens carry `min="07:00" max="18:00"`** on the time input. No `<form>` wraps them, so Save still works, but the browser treats an out-of-hours time as invalid.
+- **Two limits stay**, because without the window both would fall through to a 500:
+  - **The time must be a real clock time.** The old pattern `/^(\d{1,2}):(\d{2})$/` accepts `9:00` and `99:99`. The window refused `99:99`; `9:00` already passes it today and reaches `new Date("…T9:00")`, an Invalid Date (pre-existing 500, confirmed by running today's helper: `"9:00"` → `{"ok":true}`). Every sender uses two-digit `HH:MM`: the time inputs, `padStart` in both edit pages, and the `^\d{2}:\d{2}$` guard on the new pages' `?time=`. So the tighter pattern refuses nothing a real screen sends.
+  - **The session must end by midnight.** The calendar draws one day. A 23:30 one-hour session would need a 24:00 row, which `formatHour(24)` labels "12 PM". Nobody asked for sessions that cross midnight.
+- **Regression risk:**
+  - A mistyped AM/PM (06:25 AM meant as PM) now saves instead of being refused. This is the user's request, accepted.
+  - Doctors still see today's schedule only from 09:30 (TJ-064, `firstHiddenScheduleDay`). A 06:00 session today stays hidden from its doctor until after it ends. Not changed here; flagged to the user.
+  - The format tightening refuses one-digit hours. Every sender pads (above).
+
+**Planning pass:** 2026-12-14 — read `src/lib/clinicHours.ts` (all); `src/app/api/reservations/route.ts` (POST, and GET's filters); `src/app/api/reservations/[id]/route.ts` (PUT's schedule block); `src/app/api/reservations/[id]/duplicate/route.ts`; `src/app/components/Calendar.tsx` (`computeHourRange`, `formatHour`, the `HOURS` build); the four booking screens `admin|secretary/reservations/new/page.tsx` and `admin|secretary/reservations/[id]/edit/page.tsx`; the duplicate calls in `src/app/admin/page.tsx` and `src/app/secretary/page.tsx`. Confirmed:
+- `CLINIC_OPEN_HOUR`, `CLINIC_CLOSE_HOUR`, `checkClinicWindow` and `ClinicWindowResult` appear nowhere in `src` outside `clinicHours.ts` and the two routes (grep).
+- `src/lib/workingHours.ts` (a doctor's own hours) is used only by the employee pages and APIs, never by a reservation path.
+- The new-reservation screens have no client-side hour check.
+- `GET /api/reservations` filters on `sessionDate` only, never on the hour, so an early or late session is always fetched.
+- The duplicate route has no time check at all; it already accepts any hour. Its leftover (format and midnight) stays in TJ-046.
+- `npx tsx -e` runs from the repo root and imports `./src/lib/clinicHours.ts` (no `@/` alias inside it). Tried against today's helper: `"18:25"` 1h → refused, the user's exact case.
+
+Five files, one concern; the two edit pages are a single attribute each.
+
+**Scope — touch only these:**
+- `src/lib/clinicHours.ts`
+- `src/app/api/reservations/route.ts`
+- `src/app/api/reservations/[id]/route.ts`
+- `src/app/admin/reservations/[id]/edit/page.tsx`
+- `src/app/secretary/reservations/[id]/edit/page.tsx`
+
+**Do not touch:** `src/app/components/Calendar.tsx` (its widening is what the user asked for); `src/app/api/reservations/[id]/duplicate/route.ts` (TJ-046); the new-reservation pages; `src/lib/workingHours.ts`; in `clinicHours.ts`, `SCHEDULE_OPEN_HOUR`, `SCHEDULE_OPEN_MINUTE`, `SCHEDULE_OPEN_LABEL` and `firstHiddenScheduleDay`, apart from the one comment line in step 2. Never run `prisma db push`, `prisma db seed` or a dev server: the only database is production.
+
+**Instructions:**
+
+1. **`src/lib/clinicHours.ts`** — replace everything from the first line, `// The clinic's opening window. A session may start at 07:00 at the earliest`, through the end of `checkClinicWindow` (the only `    return { ok: true };` followed by `}` in the file), with exactly:
+
+```ts
+// When a session may start. Any hour of the day is allowed: since TJ-078
+// (user decision, 2026-12-14) a session may begin before the clinic opens or
+// end after it closes, and the calendar widens its hour rows to show it
+// (computeHourRange in src/app/components/Calendar.tsx). Two things are still
+// refused, so neither reaches the database as a bad row or a 500:
+//   - a time that is not a real "HH:MM" clock time, and
+//   - a session that would run past midnight into the next day, which the
+//     one-day calendar cannot draw.
+//
+// Checked as plain numbers before any Date is constructed: sessionTime arrives
+// as "HH:MM" and the server runs TZ=Asia/Amman while the browser does not, so
+// parsing first would make this check disagree with itself for any staff
+// member outside Amman. (TJ-042a; extracted here by TJ-047a so that every
+// booking write path refuses in the same words.)
+//
+// Not to be confused with src/lib/workingHours.ts, which parses a *doctor's*
+// personal hours from User.workingHours.
+
+export type SessionTimeResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Checks an "HH:MM" start for a session of the given length: a real clock
+ * time, and an end no later than midnight.
+ */
+export function checkSessionTime(
+    sessionTime: unknown,
+    isTwoHours: boolean
+): SessionTimeResult {
+    // Two-digit hour 00–23 and two-digit minute 00–59: what <input type="time">
+    // sends. The old /^(\d{1,2}):(\d{2})$/ let "9:00" through to an Invalid
+    // Date, and relied on the 07:00–19:00 window to stop "99:99".
+    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(sessionTime));
+    if (!timeMatch) {
+        return { ok: false, error: "sessionTime must be in HH:MM format" };
+    }
+    const startMinutes = Number(timeMatch[1]) * 60 + Number(timeMatch[2]);
+    const endMinutes = startMinutes + (isTwoHours ? 120 : 60);
+    if (endMinutes > 24 * 60) {
+        return {
+            ok: false,
+            error: `A ${isTwoHours ? "two-hour" : "one-hour"} session must start by ${isTwoHours ? "22:00" : "23:00"} so that it ends by midnight.`,
+        };
+    }
+    return { ok: true };
+}
+```
+
+2. **Same file** — replace the line `// session may start as early as CLINIC_OPEN_HOUR. (TJ-064)` with `// session may start earlier, at any hour since TJ-078. (TJ-064)`.
+
+3. **`src/app/api/reservations/route.ts`**
+   - `import { checkClinicWindow } from "@/lib/clinicHours";` → `import { checkSessionTime } from "@/lib/clinicHours";`
+   - `const windowCheck = checkClinicWindow(sessionTime, Boolean(isTwoHours));` → `const timeCheck = checkSessionTime(sessionTime, Boolean(isTwoHours));`
+   - In the `if` just below (keep its three-line `=== false` comment): `if (windowCheck.ok === false) {` → `if (timeCheck.ok === false) {` and `{ error: windowCheck.error }` → `{ error: timeCheck.error }`.
+
+4. **`src/app/api/reservations/[id]/route.ts`**
+   - The same import change as step 3.
+   - Replace these four comment lines:
+     ```
+         // Any change to when the session starts, or to how long it runs, is
+         // re-checked against the clinic window — against the values the row will
+         // HAVE, not the ones it had. Flipping an 18:00 session to two hours pushes
+         // its end to 20:00 and must be refused even though its start did not move.
+     ```
+     with:
+     ```
+         // Any change to when the session starts, or to how long it runs, is
+         // re-checked by checkSessionTime — against the values the row will HAVE,
+         // not the ones it had. Flipping a 23:00 session to two hours pushes its
+         // end past midnight and must be refused even though its start did not move.
+     ```
+   - `const windowCheck = checkClinicWindow(` → `const timeCheck = checkSessionTime(`; its two arguments stay as they are.
+   - In the `if` just below (keep its comment): `if (windowCheck.ok === false) {` → `if (timeCheck.ok === false) {` and `{ error: windowCheck.error }` → `{ error: timeCheck.error }`.
+
+5. **`src/app/admin/reservations/[id]/edit/page.tsx`** and **`src/app/secretary/reservations/[id]/edit/page.tsx`** — in each, `<input id="res-time" type="time" min="07:00" max="18:00" value={form.sessionTime}` → `<input id="res-time" type="time" value={form.sessionTime}`. Nothing else in either file.
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0. If the only errors are under `.next/dev/types`, delete `.next/dev` and re-run; that is a stale build folder, not this change.
+2. `npm run build` — exit 0.
+3. `grep -rn "checkClinicWindow\|ClinicWindowResult\|CLINIC_OPEN_HOUR\|CLINIC_CLOSE_HOUR\|windowCheck" src` — no output.
+4. `grep -rn 'min="07:00"' src` — no output.
+5. The helper's table, from the repo root; must print 13 `PASS` and exit 0:
+   ```
+   npx tsx -e "import { checkSessionTime as c } from './src/lib/clinicHours.ts'; const cases: [unknown, boolean, boolean][] = [['06:25',false,true],['18:25',false,true],['00:00',true,true],['23:00',false,true],['22:00',true,true],['23:01',false,false],['22:30',true,false],['23:59',false,false],['9:00',false,false],['24:00',false,false],['12:60',false,false],['banana',false,false],[undefined,false,false]]; let bad = 0; for (const [t, two, want] of cases) { const r = c(t, two); if (r.ok !== want) bad++; console.log(r.ok === want ? 'PASS' : 'FAIL', JSON.stringify(t), two ? '2h' : '1h', JSON.stringify(r)); } process.exit(bad ? 1 : 0);"
+   ```
+6. Runtime checks are **waived**, not passed: no dev server, no request against the production database.
+
+**Done when:**
+- [ ] `checkSessionTime` allows any start whose session ends by 24:00, and refuses a malformed time or a past-midnight end with the two messages in step 1
+- [ ] POST and PUT call `checkSessionTime`; nothing else in either route changed
+- [ ] Both edit screens lose `min` / `max`; nothing else in them changed
+- [ ] Verification 1–5 pass, re-run by the planner; the diff touches only the five Scope files
+- [ ] The user has seen a mocked preview (calendar with a 06:25 and an 18:25 session) and said OK before merge
