@@ -195,6 +195,9 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-076 | Google reviews gone: the Places billing account is past due (403), and a failed fetch is cached for a day | DONE — task commit `7de04d1`, merged to `master` as `80f5c20` with `--no-ff` on 2026-11-25 at the user's request; planner-verified; reviews restored the same day; **pushed and deployed 2026-11-25 in `2883906`**, live-checked | `fix/reviews-dynamic-route` |
 | TJ-077 | Small fixes from the live QA (TJ-074) | BACKLOG — five items, no planning pass | — |
 | TJ-078 | Book at any hour: drop the 07:00–19:00 refusal | READY — planned 2026-12-14 | `feat/any-hour-bookings` |
+| TJ-079 | Show morning / afternoon / evening beside every booking time | SPLIT — planned 2026-12-14; see TJ-079a, TJ-079b; runs after TJ-078, stacked | — |
+| TJ-079a | The time-of-day badge, on the two new-booking screens | READY — planned 2026-12-14; cut from `feat/any-hour-bookings` | `feat/time-of-day-badge` |
+| TJ-079b | The time-of-day badge on the edit screens and the duplicate popups | READY — planned 2026-12-14; cut from `feat/time-of-day-badge` | `feat/time-of-day-badge-rest` |
 
 ---
 
@@ -27195,3 +27198,244 @@ export function checkSessionTime(
 - [ ] Both edit screens lose `min` / `max`; nothing else in them changed
 - [ ] Verification 1–5 pass, re-run by the planner; the diff touches only the five Scope files
 - [ ] The user has seen a mocked preview (calendar with a 06:25 and an 18:25 session) and said OK before merge
+
+### TJ-079 — Show morning / afternoon / evening beside every booking time
+
+- **Status:** SPLIT — planned 2026-12-14. Execute **TJ-079a**, then **TJ-079b**; never this parent ID.
+- **Why:** User request, 2026-12-14, in answer to TJ-078's AM/PM risk: "the secretary might confuse, can you make it so that beside the hour choosing it shows like a little animation of the hour being in the morning AM or afternoon PM?" Once TJ-078 lands, 06:25 AM typed for 06:25 PM saves without complaint. A badge under the time box makes the slip visible before Save.
+- **The design**, prototyped and shown to the user on 2026-12-14:
+  - A 44 × 22 px sky: a dashed arc over a horizon line. The sun (`--staff-warn`, with a soft glow) and a crescent moon (`--staff-info`) sit at the two ends of one arm that turns around the middle of the horizon. 06:00 puts the sun on the left horizon, 12:00 overhead, 18:00 on the right horizon. At night the sun is below the line, cut off by the SVG's edge, and the moon is up.
+  - Changing the time turns the arm with a 700 ms CSS transition, so the sun or moon glides to its new place. Always the short way round; an exact half turn (AM and PM swapped) goes forwards. `prefers-reduced-motion` turns the transition off.
+  - Beside the sky, the period in words: **Morning (AM)** 05:00–11:59, **Afternoon (PM)** 12:00–16:59, **Evening (PM)** 17:00–20:59, **Night (AM)** 00:00–04:59, **Night (PM)** 21:00–23:59. Polite live region, so a screen reader hears the change.
+  - No badge while the box is empty or holds anything that is not a whole `HH:MM`.
+  - It sits directly under the time box, inside the same `.staff-field`, like `.staff-field-hint`. Beside the box would crush the input in the two-column row, about 240 px a column.
+- **Where the time boxes are** (all six `<input type="time">` that set a session's time; the other eight, in the four employee screens, are working hours and stay as they are): `res-time` on the admin and secretary **new** screens; `res-time` on the admin and secretary **edit** screens; `dup-time` in the duplicate popup on the admin and secretary dashboards. The doctor dashboard has no time box.
+- **Why split:** nine files in all. **079a** adds the component and its CSS and fits the two new-booking screens (four files). **079b** fits the other four screens, two lines each.
+- **Why stacked on TJ-078:** TJ-079b edits the same `res-time` line that TJ-078 trims, and its anchors assume TJ-078's version. Stacking all three also gives the user one preview and one OK. **Merge order: TJ-078, TJ-079a, TJ-079b**, each `--no-ff`.
+
+**Planning pass (both halves):** 2026-12-14 — read the six time boxes and their surrounding `.staff-field` markup and imports in `src/app/admin/reservations/new/page.tsx`, `src/app/secretary/reservations/new/page.tsx`, `src/app/admin/reservations/[id]/edit/page.tsx`, `src/app/secretary/reservations/[id]/edit/page.tsx`, `src/app/admin/page.tsx` and `src/app/secretary/page.tsx`; the staff form CSS in `src/app/globals.css` (`.staff-field`, `.staff-field-hint`, `.staff-field-row`, the staff tokens, and the existing `prefers-reduced-motion` blocks); `Claude_Instructions.md` → Design Standards and Animation Rules; `tsconfig.json` (`"jsx": "react-jsx"`, `"strict": false`); `package.json` (React 19.2.3, Next 16.1.6). Confirmed:
+- No new dependency: plain SVG and CSS. Every colour is a staff token.
+- `.staff-field-hint {` occurs once in `globals.css`.
+- The component below was **written into a throwaway worktree and run**: Verification 3 of TJ-079a printed 9 `PASS` and exited 0; `tsc` reported nothing in the file. The worktree has been removed.
+- Every page that will import it is already a client component.
+
+---
+
+### TJ-079a — The time-of-day badge, on the two new-booking screens
+
+- **Status:** READY
+- **Branch:** `feat/time-of-day-badge`, **cut from `feat/any-hour-bookings`** (TJ-078's finished branch), not from `master`.
+- **Why:** see TJ-079.
+
+**Scope — touch only these:**
+- `src/app/components/TimeOfDayBadge.tsx` (new)
+- `src/app/globals.css`
+- `src/app/admin/reservations/new/page.tsx`
+- `src/app/secretary/reservations/new/page.tsx`
+
+**Do not touch:** the edit screens and the dashboards (TJ-079b); any other rule in `globals.css`; anything TJ-078 changed.
+
+**Instructions:**
+
+1. **Create `src/app/components/TimeOfDayBadge.tsx`** with exactly:
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+// A small sky and the period in words, under each staff time box, so a time
+// typed with the wrong AM or PM is plain to see before Save. Since TJ-078 a
+// session may be booked at any hour, so the server no longer refuses one.
+// (TJ-079a, user request 2026-12-14)
+//
+// The sun and the moon sit at the two ends of one arm that turns once a day
+// around the middle of the horizon: 06:00 puts the sun on the left horizon,
+// 12:00 overhead, 18:00 on the right horizon. At night the sun is below the
+// line, cut off by the edge of the SVG, and the moon is up. Changing the time
+// turns the arm, so the sun or moon glides to its new place (the transition
+// on .staff-tod-arm in globals.css).
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function periodOf(minutes: number): { word: string; suffix: "AM" | "PM" } {
+    const suffix = minutes < 12 * 60 ? "AM" : "PM";
+    if (minutes >= 5 * 60 && minutes < 12 * 60) return { word: "Morning", suffix };
+    if (minutes >= 12 * 60 && minutes < 17 * 60) return { word: "Afternoon", suffix };
+    if (minutes >= 17 * 60 && minutes < 21 * 60) return { word: "Evening", suffix };
+    return { word: "Night", suffix };
+}
+
+// The arm's angle in degrees: 0 at 06:00, 90 at noon, 180 at 18:00, 270 at midnight.
+function angleOf(minutes: number): number {
+    return (((minutes - 6 * 60) / (24 * 60)) * 360 + 360) % 360;
+}
+
+// The short way round from one angle to another, so 23:59 to 00:00 is a nudge
+// and not a full turn backwards. An exact half turn (the same clock time with
+// AM and PM swapped) goes forwards, the way the day runs.
+function turnBy(from: number, to: number): number {
+    const d = (((to - from) % 360) + 360) % 360;
+    return d > 180 ? d - 360 : d;
+}
+
+export default function TimeOfDayBadge({ time }: { time: string }) {
+    const match = TIME_PATTERN.exec(time ?? "");
+    const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    const target = minutes === null ? null : angleOf(minutes);
+
+    // The angle keeps counting past 360 instead of wrapping, which is what
+    // lets the transition always take the short way. It follows `time` by
+    // adjusting state during render, React's documented pattern for state
+    // that tracks a prop.
+    const [angle, setAngle] = useState(target ?? 0);
+    const [seen, setSeen] = useState(target);
+    if (target !== seen) {
+        setSeen(target);
+        if (target !== null) setAngle(seen === null ? target : angle + turnBy(angle, target));
+    }
+
+    if (minutes === null) return null;
+    const { word, suffix } = periodOf(minutes);
+    return (
+        <span className="staff-tod" aria-live="polite">
+            <svg className="staff-tod-sky" viewBox="0 0 44 22" width="44" height="22" aria-hidden="true" focusable="false">
+                <path className="staff-tod-track" d="M6 21.5 A16 16 0 0 1 38 21.5" />
+                <line className="staff-tod-horizon" x1="1" y1="21.5" x2="43" y2="21.5" />
+                <g className="staff-tod-arm" style={{ transform: `rotate(${angle}deg)` }}>
+                    <circle className="staff-tod-glow" cx="6" cy="21.5" r="5" />
+                    <circle className="staff-tod-sun" cx="6" cy="21.5" r="3" />
+                    <path
+                        className="staff-tod-moon"
+                        transform="translate(38 21.5)"
+                        d="M0.9 -2.86 A3 3 0 1 0 0.9 2.86 A3.4 3.4 0 0 1 0.9 -2.86 Z"
+                    />
+                </g>
+            </svg>
+            <span>
+                <span className="staff-tod-word">{word}</span> ({suffix})
+            </span>
+        </span>
+    );
+}
+```
+
+2. **`src/app/globals.css`** — directly after this block (it occurs once):
+```css
+.staff-field-hint {
+  font-size: var(--staff-size-xs);
+  color: var(--staff-faint);
+}
+```
+insert exactly:
+```css
+/* Time-of-day badge under each staff time box (TJ-079a,
+   components/TimeOfDayBadge.tsx): a small sky whose sun or moon turns to the
+   chosen hour, and the period in words, so a wrong AM or PM shows before
+   Save. The arm turns about the middle of the horizon, in SVG units. */
+.staff-tod {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--staff-size-sm);
+  color: var(--staff-muted);
+}
+.staff-tod-sky {
+  flex: none;
+  overflow: hidden;
+}
+.staff-tod-track {
+  fill: none;
+  stroke: var(--staff-border-strong);
+  stroke-dasharray: 2 2.5;
+}
+.staff-tod-horizon {
+  stroke: var(--staff-border-strong);
+}
+.staff-tod-arm {
+  transform-origin: 22px 21.5px;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.staff-tod-sun,
+.staff-tod-glow {
+  fill: var(--staff-warn);
+}
+.staff-tod-glow {
+  opacity: 0.25;
+}
+.staff-tod-moon {
+  fill: var(--staff-info);
+}
+.staff-tod-word {
+  color: var(--staff-text);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-tod-arm {
+    transition: none;
+  }
+}
+```
+
+3. **`src/app/admin/reservations/new/page.tsx`**
+   - After `import StaffSkeleton from "@/app/components/StaffSkeleton";` add the line `import TimeOfDayBadge from "@/app/components/TimeOfDayBadge";`.
+   - Directly after the line `<input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} />` add a line at the same indent: `<TimeOfDayBadge time={form.sessionTime} />`.
+
+4. **`src/app/secretary/reservations/new/page.tsx`**
+   - The same import, after `import StaffSkeleton from "@/app/components/StaffSkeleton";`.
+   - In the one-line field `<div className="staff-field"><label htmlFor="res-time">Time</label><input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} /></div>`, insert `<TimeOfDayBadge time={form.sessionTime} />` between the input's `/>` and the closing `</div>`.
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0. If the only errors are under `.next/dev/types`, delete `.next/dev` and re-run.
+2. `npm run build` — exit 0.
+3. Render check, from the repo root; must print 9 `PASS` and exit 0:
+   ```
+   npx tsx -e "import { createElement as h } from 'react'; import { renderToStaticMarkup as r } from 'react-dom/server'; import B from './src/app/components/TimeOfDayBadge.tsx'; const cases: [string, string[]][] = [['18:25',['>Evening<','(PM)','rotate(186.25deg)']],['06:25',['>Morning<','(AM)','rotate(6.25deg)']],['13:30',['>Afternoon<','(PM)','rotate(112.5deg)']],['00:30',['>Night<','(AM)','rotate(277.5deg)']],['22:00',['>Night<','(PM)','rotate(240deg)']],['05:00',['>Morning<','(AM)','rotate(345deg)']]]; let bad = 0; for (const [t, want] of cases) { const html = r(h(B, { time: t })); const ok = want.every((w) => html.includes(w)); if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', t, want.join(' ')); } for (const t of ['', '9:00', '24:00']) { const html = r(h(B, { time: t })); if (html !== '') bad++; console.log(html === '' ? 'PASS' : 'FAIL', JSON.stringify(t), 'renders nothing'); } process.exit(bad ? 1 : 0);"
+   ```
+4. `grep -c "TimeOfDayBadge" src/app/admin/reservations/new/page.tsx src/app/secretary/reservations/new/page.tsx` — `2` for each file (the import and the use).
+5. Runtime checks are **waived**, not passed: no dev server, no request against the production database. The planner previews the screens with mocked data.
+
+**Done when:**
+- [ ] The component and the CSS block match steps 1 and 2 exactly
+- [ ] Both new-booking screens show the badge under the time box, and nothing else in them changed
+- [ ] Verification 1–4 pass, re-run by the planner
+- [ ] Previewed with TJ-078 and TJ-079b, and the user said OK before merge
+
+---
+
+### TJ-079b — The time-of-day badge on the edit screens and the duplicate popups
+
+- **Status:** READY
+- **Branch:** `feat/time-of-day-badge-rest`, **cut from `feat/time-of-day-badge`** (TJ-079a's finished branch).
+- **Why:** see TJ-079. The same slip can happen when editing a booking or duplicating one to a new time.
+
+**Scope — touch only these:**
+- `src/app/admin/reservations/[id]/edit/page.tsx`
+- `src/app/secretary/reservations/[id]/edit/page.tsx`
+- `src/app/admin/page.tsx`
+- `src/app/secretary/page.tsx`
+
+**Do not touch:** `TimeOfDayBadge.tsx` and `globals.css` (TJ-079a); anything else in these four files.
+
+**Instructions:**
+
+1. **Both edit screens** (`src/app/admin/reservations/[id]/edit/page.tsx`, `src/app/secretary/reservations/[id]/edit/page.tsx`):
+   - After `import StaffSkeleton from "@/app/components/StaffSkeleton";` add `import TimeOfDayBadge from "@/app/components/TimeOfDayBadge";`.
+   - Directly after the line `<input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} />` (TJ-078 already removed its `min` and `max`; if they are still there, stop and report) add a line at the same indent: `<TimeOfDayBadge time={form.sessionTime} />`.
+
+2. **Both dashboards** (`src/app/admin/page.tsx`, `src/app/secretary/page.tsx`):
+   - The same import, after `import StaffSkeleton from "@/app/components/StaffSkeleton";`.
+   - Directly after the line `<input id="dup-time" type="time" value={dupTime} onChange={(e) => setDupTime(e.target.value)} />` add a line at the same indent: `<TimeOfDayBadge time={dupTime} />`. It goes **above** the existing `<span className="staff-field-hint">Leave empty to keep the same time</span>`. An empty box shows no badge, so the hint still reads alone.
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0.
+2. `npm run build` — exit 0.
+3. `grep -c "TimeOfDayBadge"` on each of the four Scope files — `2` for each.
+4. `git diff feat/time-of-day-badge --stat` — the four Scope files only, 2 insertions each.
+5. Runtime checks are **waived**, as in TJ-079a.
+
+**Done when:**
+- [ ] The badge sits under both edit time boxes and both duplicate time boxes, above the duplicate hint
+- [ ] Nothing else in the four files changed
+- [ ] Verification 1–4 pass, re-run by the planner
+- [ ] Previewed with TJ-078 and TJ-079a, and the user said OK before merge
