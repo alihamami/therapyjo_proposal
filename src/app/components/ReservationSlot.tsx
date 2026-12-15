@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { isMissingPhone } from "@/lib/phone";
-import { Ban, CalendarPlus, DoorOpen, FileText, Hourglass, LogIn, LogOut, Pencil, StickyNote, Trash2, Undo2 } from "lucide-react";
+import { Ban, CalendarPlus, DoorOpen, FileText, Hourglass, LogIn, LogOut, Pencil, PenLine, StickyNote, Trash2, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { STATUS_COLORS, STATUS_LABELS } from "@/lib/reservationStatus";
 
@@ -27,6 +27,9 @@ interface ReservationSlotProps {
     note?: string | null;
     showNoteOnCalendar?: boolean;
     isTwoHours?: boolean;
+    // The session is over and its SOAP note is still unwritten. Sent to admin
+    // and doctors only, so a secretary's card never shows it. (TJ-080)
+    noteDue?: boolean;
     onStatusChange: (id: number, status: string) => void;
     // Optional: admin and secretary pass it; the doctor dashboard does not,
     // so doctors get no Duplicate item. (TJ-061)
@@ -103,6 +106,7 @@ export default function ReservationSlot({
     note,
     showNoteOnCalendar,
     isTwoHours,
+    noteDue = false,
     onStatusChange,
     onDuplicate,
     onDelete,
@@ -231,14 +235,17 @@ export default function ReservationSlot({
                 "--slot-bg": doctorColor,
             } as CSSProperties}
             onClick={() => onClick(id)}
-            title={`${patientName} — ${statusLabel} — ${doctorName}`}
-            aria-label={`${patientName}, ${statusLabel}, with ${doctorName} at ${time}`}
+            title={`${patientName} — ${statusLabel}${noteDue ? " — No SOAP note" : ""} — ${doctorName}`}
+            aria-label={`${patientName}, ${statusLabel}${noteDue ? ", SOAP note not written" : ""}, with ${doctorName} at ${time}`}
         >
             <div className="slot-main">
                 <span className={`slot-name ${isVoided ? "strike" : ""}`} dir="auto">{patientName}</span>
                 <span className="slot-sub">
                     {showStatus && (
                         <span className="slot-status" style={{ "--status": STATUS_COLORS[status] ?? "#cbd5e1" } as CSSProperties}>{statusLabel}</span>
+                    )}
+                    {noteDue && (
+                        <span className="slot-nonote"><PenLine size={9} aria-hidden="true" />No note</span>
                     )}
                     {/* A doctor is never sent the phone (TJ-054), so undefined
                         hides it; a stored blank or "0" says so. (TJ-068d) */}
@@ -314,6 +321,16 @@ export default function ReservationSlot({
                 .slot-status {
                     flex-shrink: 0; padding: 0 0.3rem; border-radius: 999px;
                     background: rgba(13, 26, 31, 0.88); color: var(--status);
+                    font-size: 0.6rem; font-weight: 700; line-height: 1.45;
+                    letter-spacing: 0.02em; text-transform: uppercase;
+                }
+                /* The session is over and its SOAP note unwritten (TJ-080):
+                   amber on the status's dark pill, so it reads on every
+                   doctor colour. It holds its place; the phone gives way. */
+                .slot-nonote {
+                    flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.15rem;
+                    padding: 0 0.3rem; border-radius: 999px;
+                    background: rgba(13, 26, 31, 0.88); color: var(--staff-warn, #fbbf24);
                     font-size: 0.6rem; font-weight: 700; line-height: 1.45;
                     letter-spacing: 0.02em; text-transform: uppercase;
                 }
@@ -403,6 +420,12 @@ export default function ReservationSlot({
                         width: 8px; height: 8px; padding: 0; font-size: 0;
                         background: var(--status); box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
                     }
+                    /* And the note mark: an amber dot. (TJ-080) */
+                    .slot-nonote {
+                        width: 8px; height: 8px; padding: 0; font-size: 0;
+                        background: var(--staff-warn, #fbbf24); box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+                    }
+                    .slot-nonote :global(svg) { display: none; }
                 }
 
                 @media (max-width: 768px) {

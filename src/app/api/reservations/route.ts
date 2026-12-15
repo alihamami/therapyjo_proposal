@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+import { canAccessClinical, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
 import { logPatientActivity } from "@/lib/audit";
 import { checkSessionTime } from "@/lib/clinicHours";
+import { isNoteDue } from "@/lib/soapNote";
 
 // GET /api/reservations?date=YYYY-MM-DD&doctorId=xxx
 export async function GET(req: NextRequest) {
@@ -85,7 +86,22 @@ export async function GET(req: NextRequest) {
         orderBy: { sessionTime: "asc" },
     });
 
-    return NextResponse.json(reservations);
+    // Admin and doctors also learn which sessions are over with their SOAP
+    // note still unwritten, for the "No note" mark on the schedule card. A
+    // secretary gets the rows exactly as before: no note, no flag (TJ-023).
+    // (TJ-080)
+    if (!canAccessClinical(session.user)) {
+        return NextResponse.json(reservations);
+    }
+    const notes = await prisma.sOAPNote.findMany({
+        where: { reservationId: { in: reservations.map((r) => r.id) } },
+        select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
+    });
+    const noteOf = new Map(notes.map((n) => [n.reservationId, n]));
+    const now = new Date();
+    return NextResponse.json(
+        reservations.map((r) => ({ ...r, noteDue: isNoteDue(r, noteOf.get(r.id) ?? null, now) }))
+    );
 }
 
 // POST /api/reservations — create reservation (existing patient only)
