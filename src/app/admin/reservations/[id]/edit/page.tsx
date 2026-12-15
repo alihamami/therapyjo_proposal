@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, use } from "react";
 import { useRouter } from "next/navigation";
 import { isMissingPhone } from "@/lib/phone";
 import StaffSkeleton from "@/app/components/StaffSkeleton";
+import TimeOfDayBadge from "@/app/components/TimeOfDayBadge";
 
 interface Doctor { id: string; name: string; color: string | null; }
 
@@ -148,6 +149,7 @@ export default function EditReservationPage({ params }: { params: Promise<{ id: 
                             <div className="staff-field">
                                 <label htmlFor="res-time">Time</label>
                                 <input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} />
+                                <TimeOfDayBadge time={form.sessionTime} />
                             </div>
                         </div>
                         <div className="staff-field-row">

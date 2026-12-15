@@ -8,6 +8,7 @@ import { CalendarPlus, Plus } from "lucide-react";
 import { useConfirm } from "@/app/components/ConfirmDialog";
 import StaffModal from "@/app/components/StaffModal";
 import StaffSkeleton from "@/app/components/StaffSkeleton";
+import TimeOfDayBadge from "@/app/components/TimeOfDayBadge";
 
 interface Doctor {
     id: string;
@@ -220,6 +221,7 @@ export default function SecretaryDashboard() {
                         <div className="staff-field">
                             <label htmlFor="dup-time">New time</label>
                             <input id="dup-time" type="time" value={dupTime} onChange={(e) => setDupTime(e.target.value)} />
+                            <TimeOfDayBadge time={dupTime} />
                             <span className="staff-field-hint">Leave empty to keep the same time</span>
                         </div>
                     </div>
