@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { canAccessClinical, canDeleteReservation, canViewPatientContact, canWriteSession, sessionsHiddenFrom } from "@/lib/permissions";
 import { logPatientActivity } from "@/lib/audit";
-import { checkClinicWindow } from "@/lib/clinicHours";
+import { checkSessionTime } from "@/lib/clinicHours";
 
 // Valid status transitions (state machine)
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -121,9 +121,9 @@ export async function PUT(
     }
 
     // Any change to when the session starts, or to how long it runs, is
-    // re-checked against the clinic window — against the values the row will
-    // HAVE, not the ones it had. Flipping an 18:00 session to two hours pushes
-    // its end to 20:00 and must be refused even though its start did not move.
+    // re-checked by checkSessionTime — against the values the row will HAVE,
+    // not the ones it had. Flipping a 23:00 session to two hours pushes its
+    // end past midnight and must be refused even though its start did not move.
     if (changesSchedule || body.isTwoHours !== undefined) {
         const existing = await prisma.reservation.findUnique({
             where: { id: parseInt(id, 10) },
@@ -139,15 +139,15 @@ export async function PUT(
         // next.config.mjs), so it round-trips whatever was stored without
         // reopening the browser/server timezone question.
         const storedStart = `${String(existing.sessionTime.getHours()).padStart(2, "0")}:${String(existing.sessionTime.getMinutes()).padStart(2, "0")}`;
-        const windowCheck = checkClinicWindow(
+        const timeCheck = checkSessionTime(
             changesSchedule ? body.sessionTime : storedStart,
             effectiveIsTwoHours
         );
         // `=== false` and not `!ok`: this project compiles with "strict": false,
         // where TypeScript does not narrow a discriminated union through
         // truthiness on the discriminant. Verified both ways. (TJ-047a)
-        if (windowCheck.ok === false) {
-            return NextResponse.json({ error: windowCheck.error }, { status: 400 });
+        if (timeCheck.ok === false) {
+            return NextResponse.json({ error: timeCheck.error }, { status: 400 });
         }
     }
 

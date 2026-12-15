@@ -147,7 +147,7 @@ export default function EditReservationPage({ params }: { params: Promise<{ id: 
                             </div>
                             <div className="staff-field">
                                 <label htmlFor="res-time">Time</label>
-                                <input id="res-time" type="time" min="07:00" max="18:00" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} />
+                                <input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} />
                             </div>
                         </div>
                         <div className="staff-field-row">
