@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
 import { logPatientActivity } from "@/lib/audit";
-import { checkClinicWindow } from "@/lib/clinicHours";
+import { checkSessionTime } from "@/lib/clinicHours";
 
 // GET /api/reservations?date=YYYY-MM-DD&doctorId=xxx
 export async function GET(req: NextRequest) {
@@ -120,12 +120,12 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    const windowCheck = checkClinicWindow(sessionTime, Boolean(isTwoHours));
+    const timeCheck = checkSessionTime(sessionTime, Boolean(isTwoHours));
     // `=== false` and not `!ok`: this project compiles with "strict": false,
     // where TypeScript does not narrow a discriminated union through
     // truthiness on the discriminant. Verified both ways. (TJ-047a)
-    if (windowCheck.ok === false) {
-        return NextResponse.json({ error: windowCheck.error }, { status: 400 });
+    if (timeCheck.ok === false) {
+        return NextResponse.json({ error: timeCheck.error }, { status: 400 });
     }
 
     // Verify patient exists
