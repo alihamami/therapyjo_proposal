@@ -77,3 +77,18 @@ export function firstHiddenScheduleDay(now: Date = new Date()): string {
     const day = new Date(Date.UTC(get("year"), get("month") - 1, get("day") + (opened ? 1 : 0)));
     return day.toISOString().split("T")[0];
 }
+
+/**
+ * Today's date in Amman, as "YYYY-MM-DD", read the same way, so the server
+ * and every browser agree on it. (todayISO() in DayHeader.tsx is the UTC
+ * date, which still reads yesterday from midnight to 03:00 in Amman.)
+ * (TJ-080)
+ */
+export function ammanToday(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Amman",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(now);
+}
