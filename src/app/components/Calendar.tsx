@@ -15,6 +15,9 @@ interface Reservation {
     doctor: { id: string; name: string; color: string | null } | null;
     doctorNameSnapshot: string | null;
     doctorColorSnapshot: string | null;
+    // Sent to admin and doctors only: the session is over and its SOAP note
+    // is still unwritten. (TJ-080)
+    noteDue?: boolean;
 }
 
 interface CalendarProps {
@@ -325,6 +328,7 @@ export default function Calendar({
                                                     note={r.note}
                                                     showNoteOnCalendar={r.showNoteOnCalendar}
                                                     isTwoHours={r.isTwoHours}
+                                                    noteDue={r.noteDue}
                                                     onStatusChange={onStatusChange}
                                                     onDuplicate={onDuplicate}
                                                     onDelete={onDelete}
