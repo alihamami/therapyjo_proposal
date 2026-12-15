@@ -194,10 +194,10 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-075 | Top-menu links leave a patient file without the unsaved-changes prompt | DONE — task commit `ade81bd`, merged to `master` as `ae57e4d` with `--no-ff` on 2026-11-25 after the user's review; planner-verified and previewed; also fixes TJ-077 item 1; **pushed and deployed 2026-11-25 in `2883906`** | `fix/unsaved-guard-links` |
 | TJ-076 | Google reviews gone: the Places billing account is past due (403), and a failed fetch is cached for a day | DONE — task commit `7de04d1`, merged to `master` as `80f5c20` with `--no-ff` on 2026-11-25 at the user's request; planner-verified; reviews restored the same day; **pushed and deployed 2026-11-25 in `2883906`**, live-checked | `fix/reviews-dynamic-route` |
 | TJ-077 | Small fixes from the live QA (TJ-074) | BACKLOG — five items, no planning pass | — |
-| TJ-078 | Book at any hour: drop the 07:00–19:00 refusal | READY — planned 2026-12-14 | `feat/any-hour-bookings` |
-| TJ-079 | Show morning / afternoon / evening beside every booking time | SPLIT — planned 2026-12-14; see TJ-079a, TJ-079b; runs after TJ-078, stacked | — |
-| TJ-079a | The time-of-day badge, on the two new-booking screens | READY — planned 2026-12-14; cut from `feat/any-hour-bookings` | `feat/time-of-day-badge` |
-| TJ-079b | The time-of-day badge on the edit screens and the duplicate popups | READY — planned 2026-12-14; cut from `feat/time-of-day-badge` | `feat/time-of-day-badge-rest` |
+| TJ-078 | Book at any hour: drop the 07:00–19:00 refusal | DONE — task commit `d4e323c`, merged to `master` as `600f9da` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **not pushed** | `feat/any-hour-bookings` |
+| TJ-079 | Show morning / afternoon / evening beside every booking time | SPLIT — **complete**: TJ-079a and TJ-079b merged to `master` on 2026-12-15 after the user's review, stacked on TJ-078; **not pushed** | — |
+| TJ-079a | The time-of-day badge, on the two new-booking screens | DONE — task commit `4691ec6`, merged to `master` as `8040873` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **not pushed** | `feat/time-of-day-badge` |
+| TJ-079b | The time-of-day badge on the edit screens and the duplicate popups | DONE — task commit `ea7a00a`, merged to `master` as `9279a06` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **not pushed** | `feat/time-of-day-badge-rest` |
 
 ---
 
@@ -27068,7 +27068,7 @@ export default function StaffModal({ title, onClose, children, footer, wide, clo
 
 ### TJ-078 — Book at any hour: drop the 07:00–19:00 refusal
 
-- **Status:** READY
+- **Status:** DONE. Executed at the user's request ("yes, execute TJ-078") by the same Opus session that then verified it, not by a separate Sonnet executor: task commit `d4e323c` on `feat/any-hour-bookings`, from `f3f43ae`. Planner-verified 2026-12-15 on the committed tip: exactly the 5 Scope files; `clinicHours.ts` opens with the step-1 block verbatim and is otherwise unchanged apart from the step-2 line (script comparison against this spec); Verification 1, 3, 4 and 5 re-run: `tsc` 0, both greps empty, 13 `PASS`; the executor's build exited 0; `tasks.md` untouched. **Mocked preview** of the stack tip `ea7a00a` (port 3078, a throwaway worktree with placeholder env; every `/api` request answered by an in-memory mock, no database; booking writes checked with the branch's own `checkSessionTime`): the admin schedule ran 6 AM–7 PM with the 06:25 and 18:25 sessions; a new 18:25 booking saved and appeared on the schedule; 23:30 was refused with "A one-hour session must start by 23:00 so that it ends by midnight."; an edit to 23:00 as a two-hour session was refused with the two-hour message; neither edit screen's time box has `min` / `max`, and 18:25 and 06:25 read as valid. The session was not open in a window, so the user saw the preview as screenshots. Merged to `master` with `--no-ff` as `600f9da` on 2026-12-15, after the user's review ("Perform book keeping … Then merge and push"); merged `master` at `9279a06` (`src/` tree `6da70ab`, the previewed tip's) gated `tsc` 0, build 0. **Not pushed.**
 - **Branch:** `feat/any-hour-bookings`
 - **Why:** User request, 2026-12-14. Booking a one-hour session at **18:25** on Dec 15 was refused with "The clinic is open 7:00–19:00. A one-hour session must start between 7:00 and 18:00." The user wants sessions before opening and after closing to save, with the schedule widening to show them.
   - **The widening already exists.** `computeHourRange` in `src/app/components/Calendar.tsx` starts at 9–18 and moves `minHour` / `maxHour` out to any reservation's start hour and last occupied hour. The admin, secretary and doctor dashboards all render that one component. **No calendar change is needed.**
@@ -27201,7 +27201,7 @@ export function checkSessionTime(
 
 ### TJ-079 — Show morning / afternoon / evening beside every booking time
 
-- **Status:** SPLIT — planned 2026-12-14. Execute **TJ-079a**, then **TJ-079b**; never this parent ID.
+- **Status:** SPLIT — **complete.** Planned 2026-12-14. TJ-079a and TJ-079b executed at the user's request ("And when done execute 79 aswell"), stacked on TJ-078, previewed together with it, and merged to `master` on 2026-12-15 after the user's review as `8040873` and `9279a06` (TJ-078 as `600f9da`). **Not pushed.**
 - **Why:** User request, 2026-12-14, in answer to TJ-078's AM/PM risk: "the secretary might confuse, can you make it so that beside the hour choosing it shows like a little animation of the hour being in the morning AM or afternoon PM?" Once TJ-078 lands, 06:25 AM typed for 06:25 PM saves without complaint. A badge under the time box makes the slip visible before Save.
 - **The design**, prototyped and shown to the user on 2026-12-14:
   - A 44 × 22 px sky: a dashed arc over a horizon line. The sun (`--staff-warn`, with a soft glow) and a crescent moon (`--staff-info`) sit at the two ends of one arm that turns around the middle of the horizon. 06:00 puts the sun on the left horizon, 12:00 overhead, 18:00 on the right horizon. At night the sun is below the line, cut off by the SVG's edge, and the moon is up.
@@ -27223,7 +27223,7 @@ export function checkSessionTime(
 
 ### TJ-079a — The time-of-day badge, on the two new-booking screens
 
-- **Status:** READY
+- **Status:** DONE. Executed by the same Opus session as TJ-078: task commit `4691ec6` on `feat/time-of-day-badge`, cut from `feat/any-hour-bookings` at `d4e323c`. Planner-verified 2026-12-15 on the committed tip: exactly the 4 Scope files; `TimeOfDayBadge.tsx` identical to step 1, and the CSS block directly after `.staff-field-hint` with nothing else in `globals.css` changed (script comparison against this spec); Verification 1, 3 and 4 re-run: `tsc` 0, 9 `PASS`, `2` and `2`; the executor's build exited 0; `tasks.md` untouched. **Mocked preview** of `ea7a00a` (see TJ-078), measured: 18:25 reads "Evening (PM)" with the sun just under the right horizon and the moon just up on the left; 06:25 "Morning (AM)"; 13:30 "Afternoon (PM)"; 23:59 "Night (PM)" to 00:00 "Night (AM)" turns the arm 0.25°; an empty box shows no badge; a change of time starts a 700 ms `CSSTransition` on the arm the short way round, and an AM/PM swap goes forwards (186.25° to 366.25°); sun `#fbbf24`, moon `#93c5fd`; `aria-live="polite"`; at 375px the badge stays inside its field and nothing scrolls sideways. The glide itself was not watched: the Browser pane was hidden, so its frames did not run. The planner flagged that the 44 × 22 sky is small at normal zoom; the user chose to merge as designed. Merged to `master` with `--no-ff` as `8040873` on 2026-12-15, after the user's review. **Not pushed.**
 - **Branch:** `feat/time-of-day-badge`, **cut from `feat/any-hour-bookings`** (TJ-078's finished branch), not from `master`.
 - **Why:** see TJ-079.
 
@@ -27405,7 +27405,7 @@ insert exactly:
 
 ### TJ-079b — The time-of-day badge on the edit screens and the duplicate popups
 
-- **Status:** READY
+- **Status:** DONE. Executed by the same Opus session as TJ-078 and TJ-079a: task commit `ea7a00a` on `feat/time-of-day-badge-rest`, cut from `feat/time-of-day-badge` at `4691ec6`. Planner-verified 2026-12-15 on the committed tip: Verification 1, 3 and 4 re-run: `tsc` 0; `2` in each of the four Scope files; `git diff feat/time-of-day-badge --stat` is the four Scope files, 8 insertions; the executor's build exited 0; `tasks.md` untouched. **Mocked preview** of `ea7a00a` (see TJ-078): the badge sits under the admin and secretary edit time boxes ("Evening (PM)" at 18:25, "Morning (AM)" at 06:25); in both duplicate popups it is absent while the time is empty and appears above "Leave empty to keep the same time" once one is typed ("Evening (PM)" at 18:25, "Night (PM)" at 21:15). Merged to `master` with `--no-ff` as `9279a06` on 2026-12-15, after the user's review. **Not pushed.**
 - **Branch:** `feat/time-of-day-badge-rest`, **cut from `feat/time-of-day-badge`** (TJ-079a's finished branch).
 - **Why:** see TJ-079. The same slip can happen when editing a booking or duplicating one to a new time.
 
