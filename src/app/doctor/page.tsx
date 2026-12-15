@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Calendar from "@/app/components/Calendar";
@@ -55,6 +56,16 @@ export default function DoctorDashboard() {
     // The select below narrows it to the doctor's own, or to one colleague's.
     // (TJ-058)
     const [doctorFilter, setDoctorFilter] = useState("all");
+
+    // This doctor's SOAP notes on the day still unwritten once their session
+    // is over, for a chip in the day's summary. (TJ-080)
+    const [soapDue, setSoapDue] = useState(0);
+    useEffect(() => {
+        fetch(`/api/reservations/soap-due?count=1&from=${selectedDate}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [selectedDate]);
 
     const fetchDoctors = useCallback(async () => {
         const res = await fetch("/api/employees/doctors");
@@ -113,6 +124,11 @@ export default function DoctorDashboard() {
                     ...doctors.filter((d) => d.id !== doctorId).map((d) => ({ value: d.id, label: d.name })),
                 ]}
                 statuses={dayLocked ? null : reservations.map((r) => r.status)}
+                extra={!dayLocked && soapDue > 0 && (
+                    <Link href={`/doctor/soap-notes?date=${selectedDate}`} className="staff-day-chip staff-day-chip-warn">
+                        <b>{soapDue}</b> SOAP note{soapDue === 1 ? "" : "s"} due →
+                    </Link>
+                )}
                 doctors={doctors}
             />
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { use } from "react";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
@@ -68,13 +68,17 @@ export default function DoctorSessionPage({ params }: { params: Promise<{ id: st
     const [soapForm, setSoapForm] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
     const [savingSoap, setSavingSoap] = useState(false);
     const [soapSaved, setSoapSaved] = useState(false);
+    const [soapError, setSoapError] = useState("");
 
     // Whether the Clinical Assessment has unsaved edits; <ClinicalAssessment>
     // reports it. (TJ-067b)
     const [intakeDirty, setIntakeDirty] = useState(false);
 
-    // Tabs
-    const [activeTab, setActiveTab] = useState<"details" | "history" | "soap" | "intake">("details");
+    // Tabs. Opens on the SOAP tab when sent from the SOAP Notes page. (TJ-080)
+    const searchParams = useSearchParams();
+    const [activeTab, setActiveTab] = useState<"details" | "history" | "soap" | "intake">(
+        searchParams.get("tab") === "soap" ? "soap" : "details"
+    );
 
     // Both clinical forms are guarded together: fetchData() repopulates the
     // SOAP form and, by showing "Loading session…", unmounts the Clinical
@@ -150,11 +154,19 @@ export default function DoctorSessionPage({ params }: { params: Promise<{ id: st
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(soapForm),
-        });
-        // Only a save that actually landed may clear the guard. If the request
-        // failed, the text really is unsaved and the warning must still fire.
-        if (res.ok) setSoapBaseline(JSON.stringify(soapForm));
+        }).catch(() => null);
         setSavingSoap(false);
+        // Only a save that actually landed may clear the guard or say "Saved".
+        // A failed one says so, and the text stays unsaved with the warning
+        // still armed. (TJ-024's SOAP half, folded into TJ-080: until then a
+        // failed save showed "✓ Saved".)
+        if (!res?.ok) {
+            const data = res ? await res.json().catch(() => ({})) : {};
+            setSoapError(data.error || "Could not save the SOAP note. Your text is still here: try again.");
+            return;
+        }
+        setSoapError("");
+        setSoapBaseline(JSON.stringify(soapForm));
         setSoapSaved(true);
         setTimeout(() => setSoapSaved(false), 2000);
     };
@@ -275,6 +287,7 @@ export default function DoctorSessionPage({ params }: { params: Promise<{ id: st
             {/* SOAP Tab */}
             {activeTab === "soap" && (
                 <div className="staff-record-panel">
+                    {soapError && <div className="staff-form-error" role="alert">{soapError}</div>}
                     <div className="soap-grid">
                         {(["subjective", "objective", "assessment", "plan"] as const).map((field) => (
                             <div className="staff-field" key={field}>

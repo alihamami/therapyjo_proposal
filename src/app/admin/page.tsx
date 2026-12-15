@@ -54,6 +54,7 @@ export default function AdminDashboard() {
     const [reservations, setReservations] = useState<Reservation[]>([]);
     const [loading, setLoading] = useState(true);
     const [dupCount, setDupCount] = useState(0);
+    const [soapDue, setSoapDue] = useState(0);
 
     const [statusError, setStatusError] = useState("");
 
@@ -91,6 +92,15 @@ export default function AdminDashboard() {
     useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
     useEffect(() => { fetchReservations(); }, [fetchReservations]);
     useEffect(() => { fetchDuplicateCount(); }, [fetchDuplicateCount]);
+
+    // The day's SOAP notes still unwritten once their session is over, for
+    // the chip beside the duplicates link. (TJ-080)
+    useEffect(() => {
+        fetch(`/api/reservations/soap-due?count=1&from=${selectedDate}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [selectedDate]);
 
     const handleStatusChange = async (id: number, status: string) => {
         setStatusError("");
@@ -181,11 +191,18 @@ export default function AdminDashboard() {
                 doctorOptions={doctors.map((d) => ({ value: d.id, label: d.name }))}
                 action={<button className="staff-btn staff-btn-primary" onClick={() => { window.location.href = `/admin/reservations/new?date=${selectedDate}`; }}><Plus size={15} aria-hidden="true" />Add Reservation</button>}
                 statuses={reservations.map((r) => r.status)}
-                extra={dupCount > 0 && (
-                    <Link href="/admin/patients/duplicates" className="staff-day-chip staff-day-chip-warn">
-                        <b>{dupCount}</b> Possible duplicate{dupCount === 1 ? "" : "s"} →
-                    </Link>
-                )}
+                extra={<>
+                    {soapDue > 0 && (
+                        <Link href={`/admin/soap-notes?date=${selectedDate}`} className="staff-day-chip staff-day-chip-warn">
+                            <b>{soapDue}</b> SOAP note{soapDue === 1 ? "" : "s"} due →
+                        </Link>
+                    )}
+                    {dupCount > 0 && (
+                        <Link href="/admin/patients/duplicates" className="staff-day-chip staff-day-chip-warn">
+                            <b>{dupCount}</b> Possible duplicate{dupCount === 1 ? "" : "s"} →
+                        </Link>
+                    )}
+                </>}
                 doctors={doctors}
             />
 

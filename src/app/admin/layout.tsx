@@ -12,11 +12,17 @@ export default function AdminLayout({
 }) {
     const pathname = usePathname();
     const [pendingCount, setPendingCount] = useState(0);
+    const [soapDue, setSoapDue] = useState(0);
 
     useEffect(() => {
         fetch("/api/pending-changes")
             .then((res) => (res.ok ? res.json() : []))
             .then((data) => setPendingCount(Array.isArray(data) ? data.length : 0))
+            .catch(() => {});
+        // Today's SOAP notes still unwritten once their session is over. (TJ-080)
+        fetch("/api/reservations/soap-due?count=1")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
             .catch(() => {});
     }, [pathname]);
 
@@ -29,6 +35,7 @@ export default function AdminLayout({
 
     const nav: StaffNavEntry[] = [
         { label: "Dashboard", href: "/admin", match: ["/admin/reservations"] },
+        { label: "SOAP Notes", href: "/admin/soap-notes", badge: soapDue },
         {
             label: "Employees",
             match: ["/admin/employees"],
