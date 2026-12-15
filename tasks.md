@@ -73,7 +73,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-021 | Every admin page overflows horizontally at 320px | BACKLOG — no planning pass | — |
 | TJ-022 | Warn before unsaved clinical text is discarded | DONE — merged `6467b39` with `--no-ff`; runtime-proven and visually reviewed | `feat/unsaved-changes-warning` |
 | TJ-023 | Stop serving clinical data to secretaries | DONE — merged `c86985b` with `--no-ff`; runtime-proven and visually reviewed | `feat/clinical-read-boundary` |
-| TJ-024 | The session page claims "Saved!" on a failed request | BACKLOG — no planning pass; **re-confirmed still present 2026-08-23** | — |
+| TJ-024 | The session page claims "Saved!" on a failed request | BACKLOG — no planning pass; **re-confirmed still present 2026-08-23**; its SOAP-save half is folded into TJ-080c (READY 2026-12-15) | — |
 | TJ-025 | **ID contested** — cited in shipped code but never defined here; see TJ-026 | — | — |
 | TJ-026 | Reconcile the four unrecorded `master` commits and their task-ID citations | BACKLOG — no planning pass | — |
 | TJ-027 | Patch the critical `next-auth` fail-open advisory | BACKLOG — no planning pass; **security, semver-safe fix** | — |
@@ -198,11 +198,11 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-079 | Show morning / afternoon / evening beside every booking time | SPLIT — **complete**: TJ-079a and TJ-079b merged to `master` on 2026-12-15 after the user's review, stacked on TJ-078; **pushed and deployed 2026-12-15 in `e9237e2`**, Vercel `success` | — |
 | TJ-079a | The time-of-day badge, on the two new-booking screens | DONE — task commit `4691ec6`, merged to `master` as `8040873` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **pushed and deployed 2026-12-15 in `e9237e2`** | `feat/time-of-day-badge` |
 | TJ-079b | The time-of-day badge on the edit screens and the duplicate popups | DONE — task commit `ea7a00a`, merged to `master` as `9279a06` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **pushed and deployed 2026-12-15 in `e9237e2`** | `feat/time-of-day-badge-rest` |
-| TJ-080 | SOAP notes still to write: a tab, marked and grouped by doctor | BLOCKED — pass run and live data measured 2026-12-15; waiting on the user's decisions N1–N7 (design canvas); split proposed as TJ-080a–d | — |
-| TJ-080a | Server: the day's sessions still needing a note | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
-| TJ-080b | The SOAP Notes page | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
-| TJ-080c | The way in: menu item, badge, dashboard chip; session page opens on SOAP | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
-| TJ-080d | The "No note" pill on schedule cards | BACKLOG — only if decision N4 is 4A; pass owed after the decisions | — |
+| TJ-080 | SOAP notes still to write: a tab, marked and grouped by doctor | SPLIT — decisions N1–N7 taken as recommended on 2026-12-15; TJ-080a–d READY the same day, stacked; the planner built, gated and previewed drafts of all four first | — |
+| TJ-080a | Server: which sessions still need a note | READY — pass 2026-12-15; files pinned by blob hash | `feat/soap-due-api` |
+| TJ-080b | The SOAP Notes page | READY — pass 2026-12-15; stacked on TJ-080a; files pinned by blob hash | `feat/soap-notes-page` |
+| TJ-080c | The way in: menu item, badge and dashboard chip; a failed SOAP save says so | READY — pass 2026-12-15; stacked on TJ-080b; folds in TJ-024's SOAP half; files pinned by blob hash | `feat/soap-notes-way-in` |
+| TJ-080d | The "No note" pill on schedule cards | READY — pass 2026-12-15; stacked on TJ-080c; files pinned by blob hash | `feat/soap-card-marker` |
 
 ---
 
@@ -27450,7 +27450,7 @@ insert exactly:
 
 ### TJ-080 — SOAP notes still to write: a tab, marked and grouped by doctor
 
-- **Status:** BLOCKED. The planning pass ran on 2026-12-15. It waits on **the user's decisions N1–N7**. N1–N5 are drawn on the planner's mockup (private design canvas `https://claude.ai/artifact/DSJS4RBvVHUhvnc2aRMsM7`); N6 and N7 come from the live measurement, run the same day (below). TJ-080a–d are sketched below. Each gets its own pass (anchors, literals, verification) once the decisions are in.
+- **Status:** SPLIT. The planning pass ran on 2026-12-15. The same day the user took **decisions N1–N7 as recommended** ("Yes and start executing"), and TJ-080a–d are READY below, stacked in that order. N1–N5 are drawn on the planner's mockup (private design canvas `https://claude.ai/artifact/DSJS4RBvVHUhvnc2aRMsM7`); N6 and N7 come from the live measurement (below). Before writing the four passes, the planner built them in a throwaway worktree. `tsc` exits 0 at each part, stacked; `next build` exits 0 on the four; every screen was previewed with mocked data, as admin and as doctor, at 1280px and 375px. **As built, Due is the booked end alone.** No session is ever Checked Out (measured), so the status adds nothing; Cancelled and No Show never need a note.
 - **Why:** User request, 2026-12-15: "patients who's soap notes for the day aren't yet filled need to be marked and grouped into a tab placed well on the interface. When you enter that tab you need to be able to show by doctor or all." Today nothing says a note is missing. The schedule card does not show it and the menu has no count. Only the admin's Session Details popup says "No SOAP note yet.", one session at a time.
 
 **Planning pass:** 2026-12-15, on `master` at `8c0a046`.
@@ -27504,3 +27504,1556 @@ Confirmed:
 - **Volume.** 26 days with sessions in the last 30: 38 sessions a day on average, 51 at most. Today: 40 sessions, 25 with a note when the query ran.
 - **By doctor, last 30 days.** Six doctors wrote notes for 71% to 86% of their sessions. **One doctor wrote 0 of 114** (decision N7), and one with 8 sessions wrote 1.
 - **Backlog.** About 293 sessions in the last 30 days have no note, 114 of them that one doctor's. Across all days about 1,600 have none, most from September and October, before notes were in use (decision N6).
+
+---
+
+### TJ-080a — Server: which sessions still need a note
+
+- **Status:** READY. Planning pass 2026-12-15 on `master` at `d2ce6dd`, after the user took decisions N1–N7 as recommended ("Yes and start executing", same day). The planner first built TJ-080a–d in a throwaway worktree: `tsc` exits 0 at each part, stacked; `next build` exits 0 on the four together; and all four were previewed with mocked data (see TJ-080). Every file below is that build, and Verification pins its blob hashes.
+- **Branch:** `feat/soap-due-api`, cut from `master` at the commit that adds this pass.
+- **Why:** see TJ-080. This is the server half: one rule for "written" and "due", shared by every screen, and the endpoint that the page, the menu badge and the dashboard chip read.
+
+**Scope — touch only these:**
+- `src/lib/soapNote.ts` (new)
+- `src/app/api/reservations/soap-due/route.ts` (new)
+- `src/lib/clinicHours.ts`
+
+**Do not touch:** `src/app/api/reservations/route.ts` (TJ-080d); any page, layout or component (TJ-080b, TJ-080c); `prisma/schema.prisma`. No schema change, no new dependency, and no database command of any kind (`prisma db push`, `migrate`, `seed`): the only database is production.
+
+**Instructions:**
+
+1. **Create `src/lib/soapNote.ts`** with exactly:
+
+```ts
+// What counts as a written SOAP note, and when a session's note falls due.
+// Shared by the SOAP Notes page's endpoint and the schedule card's "No note"
+// marker, so the two can never disagree. (TJ-080)
+//
+// Live data, 2026-12-15: staff do not move a session past Scheduled (no
+// session had ever been Checked Out), so a note falls due when the session's
+// booked time is over, not on a status. Cancelled and No Show sessions never
+// need one.
+
+/** The four boxes of a SOAP note, as the endpoints select them. */
+export type SoapText = {
+    subjective: string | null;
+    objective: string | null;
+    assessment: string | null;
+    plan: string | null;
+} | null;
+
+/** Statuses whose session never needs a note. */
+export const NO_NOTE_NEEDED = ["CANCELLED", "NO_SHOW"] as const;
+
+/**
+ * Has this note been written? Text in any of its four boxes counts; blank
+ * space does not, and neither does the injury place. The same test as
+ * hasSoap on the admin patient file.
+ */
+export function hasSoapText(note: SoapText | undefined): boolean {
+    return !!note && [note.subjective, note.objective, note.assessment, note.plan].some((v) => !!v?.trim());
+}
+
+/** When a session's booked time ends: one hour after it starts, or two. */
+export function sessionEnd(sessionTime: Date | string, isTwoHours: boolean): Date {
+    return new Date(new Date(sessionTime).getTime() + (isTwoHours ? 120 : 60) * 60 * 1000);
+}
+
+/** Is this session's note due: still unwritten once its booked time is over? */
+export function isNoteDue(
+    session: { status: string; sessionTime: Date | string; isTwoHours: boolean },
+    note: SoapText | undefined,
+    now: Date = new Date()
+): boolean {
+    if ((NO_NOTE_NEEDED as readonly string[]).includes(session.status)) return false;
+    if (hasSoapText(note)) return false;
+    return sessionEnd(session.sessionTime, session.isTwoHours) <= now;
+}
+```
+
+2. **Create `src/app/api/reservations/soap-due/route.ts`** with exactly:
+
+```ts
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
+import { canAccessClinical, sessionsHiddenFrom } from "@/lib/permissions";
+import { ammanToday } from "@/lib/clinicHours";
+import { NO_NOTE_NEEDED, hasSoapText, sessionEnd } from "@/lib/soapNote";
+
+// GET /api/reservations/soap-due?from=YYYY-MM-DD&to=YYYY-MM-DD
+//
+// The sessions on those days whose SOAP note is still unwritten, oldest
+// first, each marked `due` once its booked time is over. Both days default to
+// today in Amman, and `to` to `from`. Cancelled and No Show sessions never
+// need a note and are left out. Every doctor's sessions come back: the SOAP
+// Notes page filters by doctor itself, so its counts per doctor need no
+// second request.
+//
+// With &count=1 it answers { due } instead: how many of them are due, for
+// the menu badge and the dashboard chip. A doctor counts only their own
+// sessions; an admin counts everyone's.
+//
+// Admin and doctors only, like the notes themselves (canAccessClinical,
+// TJ-023). A doctor is sent nothing from a day that has not opened (TJ-064).
+// Patient names only: no phone numbers and no note text. (TJ-080)
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DAYS = 31;
+
+export async function GET(req: NextRequest) {
+    const session = await auth();
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!canAccessClinical(session.user)) {
+        return NextResponse.json({ error: "Not permitted to view clinical records" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const from = searchParams.get("from") ?? ammanToday();
+    const to = searchParams.get("to") ?? from;
+    if (!DAY.test(from) || !DAY.test(to)) {
+        return NextResponse.json({ error: "from and to must be YYYY-MM-DD" }, { status: 400 });
+    }
+    // sessionDate is stored as UTC midnight of its day, so a range of whole
+    // days is [UTC midnight of `from`, UTC midnight of the day after `to`).
+    const start = new Date(from);
+    const end = new Date(to);
+    end.setUTCDate(end.getUTCDate() + 1);
+    const days = (end.getTime() - start.getTime()) / 86_400_000;
+    if (!(days >= 1 && days <= MAX_DAYS)) {
+        return NextResponse.json(
+            { error: `from must be a real day no later than to, at most ${MAX_DAYS} days apart` },
+            { status: 400 }
+        );
+    }
+
+    const countOnly = searchParams.get("count") === "1";
+    const hiddenFrom = sessionsHiddenFrom(session.user);
+
+    const reservations = await prisma.reservation.findMany({
+        where: {
+            sessionDate: { gte: start, lt: hiddenFrom && hiddenFrom < end ? hiddenFrom : end },
+            status: { notIn: [...NO_NOTE_NEEDED] },
+            ...(countOnly && session.user.role === "DOCTOR" && { doctorId: session.user.id }),
+        },
+        select: {
+            id: true,
+            sessionDate: true,
+            sessionTime: true,
+            isTwoHours: true,
+            doctorNameSnapshot: true,
+            doctorColorSnapshot: true,
+            patient: { select: { id: true, name: true } },
+            doctor: { select: { id: true, name: true, color: true } },
+            soapNote: { select: { subjective: true, objective: true, assessment: true, plan: true } },
+        },
+        orderBy: [{ sessionDate: "asc" }, { sessionTime: "asc" }],
+    });
+
+    const now = new Date();
+    const rows = reservations
+        .filter((r) => !hasSoapText(r.soapNote))
+        .map((r) => ({
+            id: r.id,
+            sessionDate: r.sessionDate,
+            sessionTime: r.sessionTime,
+            isTwoHours: r.isTwoHours,
+            due: sessionEnd(r.sessionTime, r.isTwoHours) <= now,
+            patient: r.patient,
+            doctor: r.doctor,
+            doctorNameSnapshot: r.doctorNameSnapshot,
+            doctorColorSnapshot: r.doctorColorSnapshot,
+        }));
+
+    if (countOnly) {
+        return NextResponse.json({ due: rows.filter((r) => r.due).length });
+    }
+    return NextResponse.json({ rows });
+}
+```
+
+3. **`src/lib/clinicHours.ts`** — at the very end of the file, after the closing `}` of `firstHiddenScheduleDay`, leave one blank line and append exactly:
+
+```ts
+/**
+ * Today's date in Amman, as "YYYY-MM-DD", read the same way, so the server
+ * and every browser agree on it. (todayISO() in DayHeader.tsx is the UTC
+ * date, which still reads yesterday from midnight to 03:00 in Amman.)
+ * (TJ-080)
+ */
+export function ammanToday(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Amman",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(now);
+}
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0. If the only errors are under `.next/` (route types left by an earlier build), delete `.next/types` and `.next/dev` and re-run.
+2. `npm run build` — exit 0, and its route list includes `ƒ /api/reservations/soap-due`.
+3. Logic check, from the repo root; must print 14 `PASS` and exit 0:
+   ```
+   npx tsx -e "import { hasSoapText as has, sessionEnd as end, isNoteDue as due } from './src/lib/soapNote.ts'; import { ammanToday as today } from './src/lib/clinicHours.ts'; const s = (status: string, two = false) => ({ status, sessionTime: '2026-12-15T07:00:00.000Z', isTwoHours: two }); const blank = { subjective: '  ', objective: null, assessment: '', plan: null }; const note = { subjective: null, objective: null, assessment: null, plan: 'Continue' }; const at = (iso: string) => new Date(iso); const cases: [string, boolean][] = [['no row is not written', has(null) === false], ['blank boxes are not written', has(blank) === false], ['one box is written', has(note) === true], ['one hour ends at 08:00Z', end('2026-12-15T07:00:00.000Z', false).toISOString() === '2026-12-15T08:00:00.000Z'], ['two hours end at 09:00Z', end('2026-12-15T07:00:00.000Z', true).toISOString() === '2026-12-15T09:00:00.000Z'], ['due the minute it ends', due(s('SCHEDULED'), null, at('2026-12-15T08:00:00.000Z')) === true], ['not due a minute before', due(s('SCHEDULED'), null, at('2026-12-15T07:59:00.000Z')) === false], ['two hours not due at 08:30Z', due(s('SCHEDULED', true), blank, at('2026-12-15T08:30:00.000Z')) === false], ['written is never due', due(s('SCHEDULED'), note, at('2026-12-16T00:00:00.000Z')) === false], ['cancelled is never due', due(s('CANCELLED'), null, at('2026-12-16T00:00:00.000Z')) === false], ['no show is never due', due(s('NO_SHOW'), null, at('2026-12-16T00:00:00.000Z')) === false], ['checked out is due too', due(s('CHECKED_OUT'), null, at('2026-12-16T00:00:00.000Z')) === true], ['Amman 23:59 is still the 15th', today(at('2026-12-15T20:59:00.000Z')) === '2026-12-15'], ['Amman 00:30 is the 16th', today(at('2026-12-15T21:30:00.000Z')) === '2026-12-16']]; let bad = 0; for (const [name, ok] of cases) { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', name); } process.exit(bad ? 1 : 0);"
+   ```
+4. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/lib/soapNote.ts` | `127473668dd3df091f1831bda8acd70f64c70515` |
+| `src/app/api/reservations/soap-due/route.ts` | `a4796f926b3526293b43080d520cdd2e86e8f2dc` |
+| `src/lib/clinicHours.ts` | `096e7de03bb08006f809a1256eaad39017a2f49a` |
+
+5. `git diff master --stat` — the three Scope files only.
+6. Runtime checks are **waived**, not passed: no dev server against the real database, no request to production. The planner previews with mocked data.
+
+**Done when:**
+- [ ] The three files match the blobs in Verification 4
+- [ ] Verification 1–5 pass, re-run by the planner
+- [ ] Previewed with TJ-080b–d, and the user said OK before merge
+
+---
+
+### TJ-080b — The SOAP Notes page
+
+- **Status:** READY. Planning pass 2026-12-15, with TJ-080a (see there).
+- **Branch:** `feat/soap-notes-page`, **cut from `feat/soap-due-api`** (TJ-080a's finished branch).
+- **Why:** see TJ-080. The page, shared by both roles (`/admin/soap-notes` and `/doctor/soap-notes`):
+  - **Header:** Yesterday / Today / Tomorrow and the date picker, as on the dashboards; it opens on today in Amman time, or on `?date=`. A summary line counts the day's notes due and those not over yet. A "N more from the last 7 days →" chip opens the notes still missing from the seven days before (N6).
+  - **Doctor chips** under it, each with its count of Due notes or a green tick. "All doctors" comes first for an admin. A doctor starts on "Mine", then All, then each colleague (N3, N5).
+  - **Due now:** under each doctor's name when all are shown, the doctor furthest behind first. Each row shows the booked time range, the patient, how long ago the session ended, and Write note. **Later today** (or "Not over yet" on a future day) follows as one table.
+  - **Write note:** for an admin, the SOAP popup on the patient file. For a doctor, the session page on its SOAP tab, for their own sessions only; a colleague's row says Open and goes to the session page (TJ-062).
+  - **Other states:** a doctor's day that has not opened (before 09:30, TJ-064) shows the dashboard's notice and no counts. With nothing to write, the page says "Every note is written". At phone width each row becomes a card. The lists reload every five minutes while the page is open.
+  - **Changed from the mockup in the planner's preview:** the tables have fixed column widths, so each doctor's table lines up with the next. A day that has not opened shows no counts.
+
+**Scope — touch only these:**
+- `src/app/components/SoapNotesDue.tsx` (new)
+- `src/app/admin/soap-notes/page.tsx` (new)
+- `src/app/doctor/soap-notes/page.tsx` (new)
+- `src/app/globals.css`
+
+**Do not touch:** the layouts and dashboards (TJ-080c), so until TJ-080c lands the page is reachable only by its address; any existing rule in `globals.css`; anything TJ-080a added.
+
+**Instructions:**
+
+1. **Create `src/app/components/SoapNotesDue.tsx`** with exactly:
+
+```tsx
+"use client";
+
+// The SOAP Notes page (TJ-080; decided 2026-12-15 against the planner's
+// mockup: 2A, 3A, 5A, 6A, 7A). One day's sessions whose SOAP note is still
+// unwritten: Due first (the booked time is over), grouped by doctor, then the
+// rest of the day under Later. A row of doctor chips, each with its count,
+// shows everyone or one doctor. A doctor opens on their own sessions and can
+// write only those; a colleague's open read-only (TJ-062). A line under the
+// day counts the notes still missing from the 7 days before it and opens
+// them. Mounted by /admin/soap-notes and /doctor/soap-notes; the styles are
+// the .staff-soap-* rules in globals.css, the header reuses .staff-day-*.
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { CircleCheck, PenLine } from "lucide-react";
+import DatePickerPopover from "@/app/components/DatePickerPopover";
+import { formatDay, shiftDay } from "@/app/components/DayHeader";
+import StaffEmpty from "@/app/components/StaffEmpty";
+import StaffSkeleton from "@/app/components/StaffSkeleton";
+import { SCHEDULE_OPEN_LABEL, ammanToday } from "@/lib/clinicHours";
+import { sessionsHiddenFrom } from "@/lib/permissions";
+import { sessionEnd } from "@/lib/soapNote";
+
+interface DueRow {
+    id: number;
+    sessionDate: string;
+    sessionTime: string;
+    isTwoHours: boolean;
+    due: boolean;
+    patient: { id: number; name: string };
+    doctor: { id: string; name: string; color: string | null } | null;
+    doctorNameSnapshot: string | null;
+    doctorColorSnapshot: string | null;
+}
+
+interface Doctor {
+    id: string;
+    name: string;
+    color: string | null;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+// A hard-deleted doctor's sessions keep their name in a snapshot (TJ-025);
+// group them by that name, never with a live doctor.
+const doctorKey = (r: DueRow) => r.doctor?.id ?? `deleted:${r.doctorNameSnapshot ?? ""}`;
+const doctorName = (r: DueRow) => r.doctor?.name ?? r.doctorNameSnapshot ?? "Deleted doctor";
+const doctorColor = (r: DueRow) => r.doctor?.color ?? r.doctorColorSnapshot ?? undefined;
+
+const clock = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const timeRange = (r: DueRow) => `${clock(new Date(r.sessionTime))} – ${clock(sessionEnd(r.sessionTime, r.isTwoHours))}`;
+
+/** "45 min ago", "3 h 10 min ago", "2 d ago". */
+function endedAgo(r: DueRow, now: Date) {
+    const minutes = Math.max(0, Math.floor((now.getTime() - sessionEnd(r.sessionTime, r.isTwoHours).getTime()) / 60000));
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 24 * 60) {
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        return m ? `${h} h ${m} min ago` : `${h} h ago`;
+    }
+    return `${Math.floor(minutes / (24 * 60))} d ago`;
+}
+
+function groupBy<T>(list: T[], key: (x: T) => string) {
+    const groups = new Map<string, T[]>();
+    for (const x of list) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
+    return [...groups.values()];
+}
+
+export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" }) {
+    const { data: session } = useSession();
+    const me = session?.user;
+    const searchParams = useSearchParams();
+    const [date, setDate] = useState(() => {
+        const asked = searchParams.get("date");
+        return asked && DAY.test(asked) ? asked : ammanToday();
+    });
+    const [showEarlier, setShowEarlier] = useState(false);
+    // null until a chip is clicked: a doctor then starts on their own
+    // sessions, an admin on everyone's.
+    const [filter, setFilter] = useState<string | null>(null);
+    const [rows, setRows] = useState<DueRow[]>([]);
+    const [earlier, setEarlier] = useState<DueRow[]>([]);
+    const [doctors, setDoctors] = useState<Doctor[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [now, setNow] = useState(() => new Date());
+
+    const isDoctor = me?.role === "DOCTOR";
+    const active = filter ?? (isDoctor && me?.id ? me.id : "all");
+    const today = ammanToday(now);
+
+    // A doctor sees a day only once it opens at 09:30 (TJ-064); the server
+    // sends nothing before then, which must not read as "every note written".
+    const hiddenFrom = me ? sessionsHiddenFrom(me) : null;
+    const dayLocked = hiddenFrom !== null && new Date(date) >= hiddenFrom;
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        setError("");
+        try {
+            const [dayRes, earlierRes] = await Promise.all([
+                fetch(`/api/reservations/soap-due?from=${date}&to=${date}`),
+                fetch(`/api/reservations/soap-due?from=${shiftDay(date, -7)}&to=${shiftDay(date, -1)}`),
+            ]);
+            if (!dayRes.ok || !earlierRes.ok) throw new Error("soap-due");
+            const [day, before] = await Promise.all([dayRes.json(), earlierRes.json()]);
+            setRows(Array.isArray(day.rows) ? day.rows : []);
+            setEarlier(Array.isArray(before.rows) ? before.rows : []);
+        } catch {
+            setRows([]);
+            setEarlier([]);
+            setError("Could not load the SOAP notes. Try again in a moment.");
+        }
+        setNow(new Date());
+        setLoading(false);
+    }, [date]);
+
+    useEffect(() => { load(); }, [load]);
+    // Sessions move from Later to Due as they end, so look again every five
+    // minutes while the page is open.
+    useEffect(() => {
+        const timer = setInterval(load, 5 * 60 * 1000);
+        return () => clearInterval(timer);
+    }, [load]);
+
+    useEffect(() => {
+        fetch("/api/employees/doctors")
+            .then((res) => (res.ok ? res.json() : []))
+            .then((data) => setDoctors(Array.isArray(data) ? data.filter((d: Doctor & { status: string }) => d.status === "ACTIVE") : []))
+            .catch(() => {});
+    }, []);
+
+    const pickDate = (next: string) => {
+        setDate(next);
+        setShowEarlier(false);
+    };
+
+    const matches = (r: DueRow) => active === "all" || doctorKey(r) === active;
+    const earlierDue = earlier.filter((r) => r.due);
+    // What the chips count: the day's Due notes, or the earlier days' notes.
+    const counted = showEarlier ? earlierDue : rows.filter((r) => r.due);
+    const countFor = (id: string) => counted.filter((r) => id === "all" || doctorKey(r) === id).length;
+
+    const chips: { id: string; label: string; color?: string | null }[] = isDoctor && me?.id
+        ? [
+            { id: me.id, label: "Mine", color: doctors.find((d) => d.id === me.id)?.color ?? null },
+            { id: "all", label: "All doctors" },
+            ...doctors.filter((d) => d.id !== me.id).map((d) => ({ id: d.id, label: d.name, color: d.color })),
+        ]
+        : [
+            { id: "all", label: "All doctors" },
+            ...doctors.map((d) => ({ id: d.id, label: d.name, color: d.color })),
+        ];
+
+    // A locked day (TJ-064) has nothing to show; the server sends nothing.
+    const visible = dayLocked ? [] : rows.filter(matches);
+    const due = visible.filter((r) => r.due);
+    const later = visible.filter((r) => !r.due);
+    const earlierVisible = earlierDue.filter(matches);
+    const showDoctor = active === "all";
+
+    // Where Write note goes. An admin writes in the popup on the patient file
+    // (TJ-065); a doctor on the session page's SOAP tab, for their own
+    // sessions only. A colleague's session, or one whose doctor was deleted,
+    // opens read-only instead (TJ-062).
+    const action = (r: DueRow) => {
+        if (portal === "admin") {
+            return { href: `/admin/patients/${r.patient.id}?soap=${r.id}`, label: "Write note", write: true };
+        }
+        const mine = me?.role === "ADMIN" || (!!r.doctor && r.doctor.id === me?.id);
+        return mine
+            ? { href: `/doctor/session/${r.id}?tab=soap`, label: "Write note", write: true }
+            : { href: `/doctor/session/${r.id}`, label: "Open", write: false };
+    };
+
+    const table = (list: DueRow[], { doctor, ended }: { doctor: boolean; ended: boolean }) => (
+        <table className="staff-table staff-soap-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Patient</th>
+                    {doctor && <th>Doctor</th>}
+                    {ended && <th>Ended</th>}
+                    <th><span className="staff-soap-sr">Action</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {list.map((r) => {
+                    const a = action(r);
+                    const primary = portal === "doctor" && a.write && r.due;
+                    return (
+                        <tr key={r.id}>
+                            <td className="staff-soap-time">{timeRange(r)}</td>
+                            <td className="staff-soap-patient" dir="auto">{r.patient.name}</td>
+                            {doctor && (
+                                <td><span className="staff-doctor"><span className="staff-doctor-dot" style={{ background: doctorColor(r) }} aria-hidden="true" />{doctorName(r)}</span></td>
+                            )}
+                            {ended && <td className="staff-soap-ago">{endedAgo(r, now)}</td>}
+                            <td className="staff-soap-action">
+                                <Link href={a.href} className={`staff-btn staff-btn-sm ${primary ? "staff-btn-primary" : "staff-btn-secondary"}`}>
+                                    {a.write && <PenLine size={14} aria-hidden="true" />}{a.label}
+                                </Link>
+                            </td>
+                        </tr>
+                    );
+                })}
+            </tbody>
+        </table>
+    );
+
+    // Due notes: under each doctor's name when everyone is shown, the doctor
+    // furthest behind first; in one table when a single doctor is.
+    const byDoctor = (list: DueRow[], ended: boolean) =>
+        showDoctor ? (
+            groupBy(list, doctorKey)
+                .sort((a, b) => b.length - a.length || doctorName(a[0]).localeCompare(doctorName(b[0])))
+                .map((group) => (
+                    <div key={doctorKey(group[0])} className="staff-table-wrap">
+                        <div className="staff-soap-group-head">
+                            <span className="staff-doctor-dot" style={{ background: doctorColor(group[0]) }} aria-hidden="true" />
+                            {doctorName(group[0])}
+                            <span className="staff-soap-count">{group.length} due</span>
+                        </div>
+                        {table(group, { doctor: false, ended })}
+                    </div>
+                ))
+        ) : (
+            <div className="staff-table-wrap">{table(list, { doctor: false, ended })}</div>
+        );
+
+    const isToday = date === today;
+    const allWritten = (
+        <div className="staff-panel">
+            <StaffEmpty
+                icon={CircleCheck}
+                title="Every note is written"
+                hint={showEarlier
+                    ? "No session in the 7 days before this one is missing its SOAP note."
+                    : date > today
+                        ? "No session on this day has ended yet."
+                        : "No session that has ended on this day is missing its SOAP note."}
+            />
+        </div>
+    );
+
+    let body: React.ReactNode;
+    if (loading) {
+        body = <StaffSkeleton kind="cards" label="Loading SOAP notes…" />;
+    } else if (error) {
+        body = <div className="staff-form-error" role="alert">{error}</div>;
+    } else if (showEarlier) {
+        body = earlierVisible.length === 0 ? allWritten : (
+            groupBy(earlierVisible, (r) => r.sessionDate.slice(0, 10)).map((day) => (
+                <section key={day[0].sessionDate} className="staff-soap-section">
+                    <h2>
+                        <span className="staff-soap-dot staff-soap-dot-due" aria-hidden="true" />
+                        {formatDay(day[0].sessionDate.slice(0, 10))}
+                        <span className="staff-soap-count">· {day.length}</span>
+                    </h2>
+                    <div className="staff-table-wrap">{table(day, { doctor: showDoctor, ended: false })}</div>
+                </section>
+            ))
+        );
+    } else if (dayLocked) {
+        body = (
+            <div className="staff-panel staff-soap-locked">
+                {`This day's schedule opens at ${SCHEDULE_OPEN_LABEL} on ${formatDay(date)}.`}
+            </div>
+        );
+    } else if (due.length === 0 && later.length === 0) {
+        body = allWritten;
+    } else {
+        body = (
+            <>
+                {due.length > 0 && (
+                    <section className="staff-soap-section">
+                        <div>
+                            <h2>
+                                <span className="staff-soap-dot staff-soap-dot-due" aria-hidden="true" />
+                                Due now <span className="staff-soap-count">· {due.length}</span>
+                            </h2>
+                            <p className="staff-soap-hint">The session has ended and its note is still empty.</p>
+                        </div>
+                        {byDoctor(due, true)}
+                    </section>
+                )}
+                {later.length > 0 && (
+                    <section className="staff-soap-section">
+                        <div>
+                            <h2 className="staff-soap-later">
+                                <span className="staff-soap-dot" aria-hidden="true" />
+                                {isToday ? "Later today" : "Not over yet"} <span className="staff-soap-count">· {later.length}</span>
+                            </h2>
+                            <p className="staff-soap-hint">Each moves up to Due when its session ends.</p>
+                        </div>
+                        <div className="staff-table-wrap">{table(later, { doctor: showDoctor, ended: false })}</div>
+                    </section>
+                )}
+            </>
+        );
+    }
+
+    return (
+        <div>
+            <div className="staff-day-header">
+                <div className="staff-day-top">
+                    <div className="staff-day-title">
+                        <h1>SOAP Notes</h1>
+                        <div className="staff-day-steps">
+                            <button type="button" className="staff-day-step" onClick={() => pickDate(shiftDay(date, -1))}>← Yesterday</button>
+                            <button type="button" className="staff-day-step staff-day-today" onClick={() => pickDate(ammanToday())}>Today</button>
+                            <button type="button" className="staff-day-step" onClick={() => pickDate(shiftDay(date, 1))}>Tomorrow →</button>
+                        </div>
+                    </div>
+                </div>
+                <div className="staff-day-sub">
+                    <div className="staff-day-info">
+                        <DatePickerPopover selectedDate={date} onDateSelect={pickDate} doctorId={active} label={formatDay(date)} />
+                        {!loading && !error && (
+                            <div className="staff-day-summary">
+                                {showEarlier ? (
+                                    <button type="button" className="staff-day-step" onClick={() => setShowEarlier(false)}>
+                                        ← Back to {formatDay(date)}
+                                    </button>
+                                ) : (
+                                    <>
+                                        {due.length > 0 && (
+                                            <span className="staff-day-chip staff-day-chip-warn"><b>{due.length}</b> note{due.length === 1 ? "" : "s"} due</span>
+                                        )}
+                                        {later.length > 0 && (
+                                            <span className="staff-day-chip"><b>{later.length}</b> {isToday ? "later today" : "not over yet"}</span>
+                                        )}
+                                        {earlierVisible.length > 0 && (
+                                            <button type="button" className="staff-day-chip staff-day-chip-warn staff-soap-earlier" onClick={() => setShowEarlier(true)}>
+                                                <b>{earlierVisible.length}</b> more from the last 7 days →
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {showEarlier && (
+                <p className="staff-soap-hint staff-soap-earlier-title">Still missing from the 7 days before {formatDay(date)}.</p>
+            )}
+
+            <div className="staff-soap-chips" role="group" aria-label="Doctor">
+                {chips.map((c) => {
+                    const count = countFor(c.id);
+                    return (
+                        <button
+                            key={c.id}
+                            type="button"
+                            className={`staff-soap-chip ${active === c.id ? "active" : ""}`}
+                            aria-pressed={active === c.id}
+                            aria-label={`${c.label}, ${count} due`}
+                            onClick={() => setFilter(c.id)}
+                        >
+                            {c.color !== undefined && <span className="staff-doctor-dot" style={{ background: c.color ?? undefined }} aria-hidden="true" />}
+                            {c.label}
+                            {count > 0
+                                ? <span className="staff-nav-badge">{count}</span>
+                                : <CircleCheck size={15} className="staff-soap-done" aria-hidden="true" />}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {body}
+        </div>
+    );
+}
+```
+
+2. **Create `src/app/admin/soap-notes/page.tsx`** with exactly:
+
+```tsx
+"use client";
+
+import { Suspense } from "react";
+import SoapNotesDue from "@/app/components/SoapNotesDue";
+import StaffSkeleton from "@/app/components/StaffSkeleton";
+
+// The sessions whose SOAP note is still unwritten (TJ-080). The page reads
+// ?date= (the dashboard's chip sends it), and useSearchParams needs the
+// Suspense boundary to build.
+export default function AdminSoapNotesPage() {
+    return (
+        <Suspense fallback={<StaffSkeleton kind="cards" label="Loading SOAP notes…" />}>
+            <SoapNotesDue portal="admin" />
+        </Suspense>
+    );
+}
+```
+
+3. **Create `src/app/doctor/soap-notes/page.tsx`** with exactly:
+
+```tsx
+"use client";
+
+import { Suspense } from "react";
+import SoapNotesDue from "@/app/components/SoapNotesDue";
+import StaffSkeleton from "@/app/components/StaffSkeleton";
+
+// The sessions whose SOAP note is still unwritten (TJ-080), opened on the
+// doctor's own. The page reads ?date= (the dashboard's chip sends it), and
+// useSearchParams needs the Suspense boundary to build.
+export default function DoctorSoapNotesPage() {
+    return (
+        <Suspense fallback={<StaffSkeleton kind="cards" label="Loading SOAP notes…" />}>
+            <SoapNotesDue portal="doctor" />
+        </Suspense>
+    );
+}
+```
+
+4. **`src/app/globals.css`** — at the very end of the file, after the last rule (`.staff-session-overlay { z-index: 2000; }`), leave no blank line and append exactly:
+
+```css
+/* The SOAP Notes page (TJ-080, components/SoapNotesDue.tsx): doctor chips
+   with their counts, the Due and Later sections, a panel per doctor, and
+   rows that stack into cards on a phone. Its header reuses .staff-day-*. */
+.staff-soap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.staff-soap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.9rem;
+  background: var(--staff-surface);
+  border: 1px solid var(--staff-border-strong);
+  border-radius: 999px;
+  color: var(--staff-text-2);
+  font-family: inherit;
+  font-size: var(--staff-size-base);
+  font-weight: 500;
+  cursor: pointer;
+}
+.staff-soap-chip:hover {
+  background: var(--staff-surface-hover);
+}
+.staff-soap-chip.active {
+  background: var(--staff-accent-soft);
+  border-color: var(--staff-accent);
+  color: var(--staff-accent-text);
+}
+.staff-soap-chip:focus-visible {
+  outline: 2px solid var(--staff-focus);
+  outline-offset: 2px;
+}
+.staff-soap-chip .staff-nav-badge {
+  margin-inline-start: 0;
+}
+.staff-soap-done {
+  color: var(--staff-ok);
+}
+.staff-soap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+.staff-soap-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--staff-size-md);
+  font-weight: 600;
+}
+.staff-soap-section h2.staff-soap-later {
+  color: var(--staff-text-2);
+}
+.staff-soap-hint {
+  margin: 0.25rem 0 0;
+  color: var(--staff-muted);
+  font-size: var(--staff-size-sm);
+}
+.staff-soap-earlier-title {
+  margin: 0 0 1rem;
+}
+.staff-soap-count {
+  color: var(--staff-faint);
+  font-weight: 400;
+}
+.staff-soap-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--staff-faint);
+}
+.staff-soap-dot-due {
+  background: var(--staff-warn);
+}
+.staff-soap-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--staff-border);
+  font-size: var(--staff-size-base);
+  font-weight: 600;
+}
+/* Fixed columns, so the tables under each doctor line up. */
+.staff-soap-table {
+  table-layout: fixed;
+}
+.staff-soap-table th:first-child {
+  width: 13rem;
+}
+.staff-soap-table th:last-child {
+  width: 9.5rem;
+}
+.staff-soap-table .staff-soap-time {
+  white-space: nowrap;
+}
+.staff-soap-table .staff-soap-patient {
+  color: var(--staff-text);
+  font-weight: 600;
+}
+.staff-soap-table .staff-soap-ago {
+  color: var(--staff-warn);
+  white-space: nowrap;
+}
+.staff-soap-table .staff-soap-action {
+  text-align: end;
+}
+.staff-soap-earlier {
+  font-family: inherit;
+  cursor: pointer;
+}
+.staff-soap-locked {
+  padding: 2rem;
+  color: var(--staff-muted);
+  text-align: center;
+}
+.staff-soap-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .staff-soap-table thead {
+    display: none;
+  }
+  .staff-soap-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--staff-border);
+  }
+  .staff-soap-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .staff-soap-table td {
+    padding: 0;
+    border-bottom: none;
+  }
+  .staff-soap-table .staff-soap-patient {
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .staff-soap-table .staff-soap-action {
+    margin-inline-start: auto;
+  }
+}
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0.
+2. `npm run build` — exit 0, and its route list includes `○ /admin/soap-notes` and `○ /doctor/soap-notes`.
+3. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/app/components/SoapNotesDue.tsx` | `3dd140085c500ec860603675b6e409f2547013e9` |
+| `src/app/admin/soap-notes/page.tsx` | `03cf0f3755dda00ac246c758bde33ceb6fe6194e` |
+| `src/app/doctor/soap-notes/page.tsx` | `4ef94a2d9c7359bdd546d6fbd37d31424e33dbef` |
+| `src/app/globals.css` | `2de2a3ad1e0c130359884acd717e0707f0301b04` |
+
+4. `git diff feat/soap-due-api --stat` — the four Scope files only, with insertions only.
+5. Runtime checks are **waived**, as in TJ-080a.
+
+**Done when:**
+- [ ] The four files match the blobs in Verification 3
+- [ ] Verification 1–4 pass, re-run by the planner
+- [ ] Previewed with TJ-080a, c and d, and the user said OK before merge
+
+---
+
+### TJ-080c — The way in: menu item, badge and dashboard chip; a failed SOAP save says so
+
+- **Status:** READY. Planning pass 2026-12-15, with TJ-080a (see there).
+- **Branch:** `feat/soap-notes-way-in`, **cut from `feat/soap-notes-page`** (TJ-080b's finished branch).
+- **Why:** see TJ-080, decisions N2 and N5:
+  - **Menu:** a **SOAP Notes** item after Dashboard for the admin and after My Schedule for a doctor. Its amber badge counts today's Due notes: everyone's for the admin, the doctor's own for a doctor. Like the Approvals count, it is fetched again on every page change.
+  - **Dashboard chip:** an "N SOAP notes due →" chip in both dashboards' day header for the day shown, linking to the page on that day. On the admin dashboard it sits before the "Possible duplicates" chip. A doctor sees no chip on a day that has not opened.
+  - **SOAP tab:** `/doctor/session/<id>?tab=soap` opens the session page on its SOAP tab, which is where the doctor's Write note leads.
+  - **Failed SOAP save (TJ-024's SOAP half, folded in):** until now a failed save showed "✓ Saved". The doctor would leave believing the note was written, and the session would stay on the list. Now the save says why it failed and keeps the text. TJ-024 stays open for the rest of its scope.
+  - **Measured in the planner's preview:** with the extra item, the admin menu bar still fits on one row at every desktop width from 1280px down to the 861px phone switch.
+
+**Scope — touch only these:**
+- `src/app/admin/layout.tsx`
+- `src/app/doctor/layout.tsx`
+- `src/app/admin/page.tsx`
+- `src/app/doctor/page.tsx`
+- `src/app/doctor/session/[id]/page.tsx`
+
+**Do not touch:** the secretary's layout and pages (a secretary gets nothing new); the Details save and the status buttons on the session page (TJ-024's other halves); anything TJ-080a or TJ-080b added.
+
+**Instructions.** Each "replace" anchor below occurs exactly once in its file. Apply them in order.
+
+1. **`src/app/admin/layout.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+    const pathname = usePathname();
+    const [pendingCount, setPendingCount] = useState(0);
+
+    useEffect(() => {
+```
+
+   with exactly:
+
+```tsx
+    const pathname = usePathname();
+    const [pendingCount, setPendingCount] = useState(0);
+    const [soapDue, setSoapDue] = useState(0);
+
+    useEffect(() => {
+```
+
+   b. Replace exactly:
+
+```tsx
+            .then((data) => setPendingCount(Array.isArray(data) ? data.length : 0))
+            .catch(() => {});
+    }, [pathname]);
+```
+
+   with exactly:
+
+```tsx
+            .then((data) => setPendingCount(Array.isArray(data) ? data.length : 0))
+            .catch(() => {});
+        // Today's SOAP notes still unwritten once their session is over. (TJ-080)
+        fetch("/api/reservations/soap-due?count=1")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [pathname]);
+```
+
+   c. Replace exactly:
+
+```tsx
+    const nav: StaffNavEntry[] = [
+        { label: "Dashboard", href: "/admin", match: ["/admin/reservations"] },
+        {
+            label: "Employees",
+```
+
+   with exactly:
+
+```tsx
+    const nav: StaffNavEntry[] = [
+        { label: "Dashboard", href: "/admin", match: ["/admin/reservations"] },
+        { label: "SOAP Notes", href: "/admin/soap-notes", badge: soapDue },
+        {
+            label: "Employees",
+```
+
+2. **`src/app/doctor/layout.tsx`** — it becomes stateful, so replace the whole file with exactly:
+
+```tsx
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import StaffShell, { type StaffNavEntry } from "@/app/components/StaffShell";
+
+export default function DoctorLayout({ children }: { children: React.ReactNode }) {
+    const pathname = usePathname();
+    const [soapDue, setSoapDue] = useState(0);
+
+    // The doctor's own SOAP notes still unwritten today once their session is
+    // over, refreshed on every page change like the admin's counts. (TJ-080)
+    useEffect(() => {
+        fetch("/api/reservations/soap-due?count=1")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [pathname]);
+
+    const nav: StaffNavEntry[] = [
+        { label: "My Schedule", href: "/doctor", match: ["/doctor/session"] },
+        { label: "SOAP Notes", href: "/doctor/soap-notes", badge: soapDue },
+        { label: "Patients", href: "/doctor/patients", match: ["/doctor/patients"] },
+        { label: "Notes", href: "/doctor/notes", match: ["/doctor/notes"] },
+        { label: "My Profile", href: "/doctor/profile", match: ["/doctor/profile"] },
+    ];
+
+    return <StaffShell home="/doctor" nav={nav} fallbackName="Doctor">{children}</StaffShell>;
+}
+```
+
+3. **`src/app/admin/page.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+    const [loading, setLoading] = useState(true);
+    const [dupCount, setDupCount] = useState(0);
+
+    const [statusError, setStatusError] = useState("");
+```
+
+   with exactly:
+
+```tsx
+    const [loading, setLoading] = useState(true);
+    const [dupCount, setDupCount] = useState(0);
+    const [soapDue, setSoapDue] = useState(0);
+
+    const [statusError, setStatusError] = useState("");
+```
+
+   b. Replace exactly:
+
+```tsx
+    useEffect(() => { fetchDuplicateCount(); }, [fetchDuplicateCount]);
+
+    const handleStatusChange = async (id: number, status: string) => {
+        setStatusError("");
+```
+
+   with exactly:
+
+```tsx
+    useEffect(() => { fetchDuplicateCount(); }, [fetchDuplicateCount]);
+
+    // The day's SOAP notes still unwritten once their session is over, for
+    // the chip beside the duplicates link. (TJ-080)
+    useEffect(() => {
+        fetch(`/api/reservations/soap-due?count=1&from=${selectedDate}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [selectedDate]);
+
+    const handleStatusChange = async (id: number, status: string) => {
+        setStatusError("");
+```
+
+   c. Replace exactly:
+
+```tsx
+                action={<button className="staff-btn staff-btn-primary" onClick={() => { window.location.href = `/admin/reservations/new?date=${selectedDate}`; }}><Plus size={15} aria-hidden="true" />Add Reservation</button>}
+                statuses={reservations.map((r) => r.status)}
+                extra={dupCount > 0 && (
+                    <Link href="/admin/patients/duplicates" className="staff-day-chip staff-day-chip-warn">
+                        <b>{dupCount}</b> Possible duplicate{dupCount === 1 ? "" : "s"} →
+                    </Link>
+                )}
+                doctors={doctors}
+            />
+```
+
+   with exactly:
+
+```tsx
+                action={<button className="staff-btn staff-btn-primary" onClick={() => { window.location.href = `/admin/reservations/new?date=${selectedDate}`; }}><Plus size={15} aria-hidden="true" />Add Reservation</button>}
+                statuses={reservations.map((r) => r.status)}
+                extra={<>
+                    {soapDue > 0 && (
+                        <Link href={`/admin/soap-notes?date=${selectedDate}`} className="staff-day-chip staff-day-chip-warn">
+                            <b>{soapDue}</b> SOAP note{soapDue === 1 ? "" : "s"} due →
+                        </Link>
+                    )}
+                    {dupCount > 0 && (
+                        <Link href="/admin/patients/duplicates" className="staff-day-chip staff-day-chip-warn">
+                            <b>{dupCount}</b> Possible duplicate{dupCount === 1 ? "" : "s"} →
+                        </Link>
+                    )}
+                </>}
+                doctors={doctors}
+            />
+```
+
+4. **`src/app/doctor/page.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+
+import { useState, useEffect, useCallback } from "react";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+```
+
+   with exactly:
+
+```tsx
+
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+```
+
+   b. Replace exactly:
+
+```tsx
+    const [doctorFilter, setDoctorFilter] = useState("all");
+
+    const fetchDoctors = useCallback(async () => {
+        const res = await fetch("/api/employees/doctors");
+```
+
+   with exactly:
+
+```tsx
+    const [doctorFilter, setDoctorFilter] = useState("all");
+
+    // This doctor's SOAP notes on the day still unwritten once their session
+    // is over, for a chip in the day's summary. (TJ-080)
+    const [soapDue, setSoapDue] = useState(0);
+    useEffect(() => {
+        fetch(`/api/reservations/soap-due?count=1&from=${selectedDate}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => setSoapDue(typeof data?.due === "number" ? data.due : 0))
+            .catch(() => {});
+    }, [selectedDate]);
+
+    const fetchDoctors = useCallback(async () => {
+        const res = await fetch("/api/employees/doctors");
+```
+
+   c. Replace exactly:
+
+```tsx
+                ]}
+                statuses={dayLocked ? null : reservations.map((r) => r.status)}
+                doctors={doctors}
+            />
+```
+
+   with exactly:
+
+```tsx
+                ]}
+                statuses={dayLocked ? null : reservations.map((r) => r.status)}
+                extra={!dayLocked && soapDue > 0 && (
+                    <Link href={`/doctor/soap-notes?date=${selectedDate}`} className="staff-day-chip staff-day-chip-warn">
+                        <b>{soapDue}</b> SOAP note{soapDue === 1 ? "" : "s"} due →
+                    </Link>
+                )}
+                doctors={doctors}
+            />
+```
+
+5. **`src/app/doctor/session/[id]/page.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { use } from "react";
+```
+
+   with exactly:
+
+```tsx
+
+import { useState, useEffect, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { use } from "react";
+```
+
+   b. Replace exactly:
+
+```tsx
+    const [savingSoap, setSavingSoap] = useState(false);
+    const [soapSaved, setSoapSaved] = useState(false);
+
+    // Whether the Clinical Assessment has unsaved edits; <ClinicalAssessment>
+```
+
+   with exactly:
+
+```tsx
+    const [savingSoap, setSavingSoap] = useState(false);
+    const [soapSaved, setSoapSaved] = useState(false);
+    const [soapError, setSoapError] = useState("");
+
+    // Whether the Clinical Assessment has unsaved edits; <ClinicalAssessment>
+```
+
+   c. Replace exactly:
+
+```tsx
+    const [intakeDirty, setIntakeDirty] = useState(false);
+
+    // Tabs
+    const [activeTab, setActiveTab] = useState<"details" | "history" | "soap" | "intake">("details");
+
+    // Both clinical forms are guarded together: fetchData() repopulates the
+```
+
+   with exactly:
+
+```tsx
+    const [intakeDirty, setIntakeDirty] = useState(false);
+
+    // Tabs. Opens on the SOAP tab when sent from the SOAP Notes page. (TJ-080)
+    const searchParams = useSearchParams();
+    const [activeTab, setActiveTab] = useState<"details" | "history" | "soap" | "intake">(
+        searchParams.get("tab") === "soap" ? "soap" : "details"
+    );
+
+    // Both clinical forms are guarded together: fetchData() repopulates the
+```
+
+   d. Replace exactly:
+
+```tsx
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(soapForm),
+        });
+        // Only a save that actually landed may clear the guard. If the request
+        // failed, the text really is unsaved and the warning must still fire.
+        if (res.ok) setSoapBaseline(JSON.stringify(soapForm));
+        setSavingSoap(false);
+        setSoapSaved(true);
+        setTimeout(() => setSoapSaved(false), 2000);
+```
+
+   with exactly:
+
+```tsx
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(soapForm),
+        }).catch(() => null);
+        setSavingSoap(false);
+        // Only a save that actually landed may clear the guard or say "Saved".
+        // A failed one says so, and the text stays unsaved with the warning
+        // still armed. (TJ-024's SOAP half, folded into TJ-080: until then a
+        // failed save showed "✓ Saved".)
+        if (!res?.ok) {
+            const data = res ? await res.json().catch(() => ({})) : {};
+            setSoapError(data.error || "Could not save the SOAP note. Your text is still here: try again.");
+            return;
+        }
+        setSoapError("");
+        setSoapBaseline(JSON.stringify(soapForm));
+        setSoapSaved(true);
+        setTimeout(() => setSoapSaved(false), 2000);
+```
+
+   e. Replace exactly:
+
+```tsx
+            {activeTab === "soap" && (
+                <div className="staff-record-panel">
+                    <div className="soap-grid">
+                        {(["subjective", "objective", "assessment", "plan"] as const).map((field) => (
+```
+
+   with exactly:
+
+```tsx
+            {activeTab === "soap" && (
+                <div className="staff-record-panel">
+                    {soapError && <div className="staff-form-error" role="alert">{soapError}</div>}
+                    <div className="soap-grid">
+                        {(["subjective", "objective", "assessment", "plan"] as const).map((field) => (
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0.
+2. `npm run build` — exit 0.
+3. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/app/admin/layout.tsx` | `91fa044078d22eb60ac83d088bfa149002dee26b` |
+| `src/app/doctor/layout.tsx` | `2eff83968aee9798835607113669b6bd646701a4` |
+| `src/app/admin/page.tsx` | `cb6d04ae4f876671c33151ac17289dd74e48ff86` |
+| `src/app/doctor/page.tsx` | `baa26aa9ed06f3a3d81b73eb7fa6f5eec465d346` |
+| `src/app/doctor/session/[id]/page.tsx` | `1c035178120bb40fa84ee227f717f3d03c3ccd68` |
+
+4. `git diff feat/soap-notes-page --stat` — the five Scope files only.
+5. Runtime checks are **waived**, as in TJ-080a.
+
+**Done when:**
+- [ ] The five files match the blobs in Verification 3
+- [ ] Verification 1–4 pass, re-run by the planner
+- [ ] Previewed with TJ-080a, b and d, and the user said OK before merge
+
+---
+
+### TJ-080d — The "No note" pill on schedule cards
+
+- **Status:** READY. Planning pass 2026-12-15, with TJ-080a (see there).
+- **Branch:** `feat/soap-card-marker`, **cut from `feat/soap-notes-way-in`** (TJ-080c's finished branch). It needs only TJ-080a, but stacking all four keeps one tip to preview and merge.
+- **Why:** see TJ-080, decision N4. On the admin and doctor dashboards, the card of a session that is over with its note unwritten shows an amber "No note" pill beside the status. In columns 150px wide or narrower it shrinks to an amber dot, as the status does.
+  - **Server:** the day view of `GET /api/reservations` adds a `noteDue` flag to each row, for the admin and doctors only. It is computed with TJ-080a's `isNoteDue` from one extra query, which reads the four SOAP boxes of that day's sessions.
+  - **Secretary:** unchanged, both in what the server sends and on screen (TJ-023). The month counts, the patient mode and `POST` are untouched.
+
+**Scope — touch only these:**
+- `src/app/api/reservations/route.ts`
+- `src/app/components/Calendar.tsx`
+- `src/app/components/ReservationSlot.tsx`
+
+**Do not touch:** the month-counts and patient modes of `GET /api/reservations`, and its `POST`; any other prop or style of the card; anything TJ-080a–c added.
+
+**Instructions.** Each "replace" anchor below occurs exactly once in its file. Apply them in order.
+
+1. **`src/app/api/reservations/route.ts`**
+
+   a. Replace exactly:
+
+```ts
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
+import { canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+import { logPatientActivity } from "@/lib/audit";
+import { checkSessionTime } from "@/lib/clinicHours";
+
+// GET /api/reservations?date=YYYY-MM-DD&doctorId=xxx
+```
+
+   with exactly:
+
+```ts
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
+import { canAccessClinical, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+import { logPatientActivity } from "@/lib/audit";
+import { checkSessionTime } from "@/lib/clinicHours";
+import { isNoteDue } from "@/lib/soapNote";
+
+// GET /api/reservations?date=YYYY-MM-DD&doctorId=xxx
+```
+
+   b. Replace exactly:
+
+```ts
+    });
+
+    return NextResponse.json(reservations);
+}
+```
+
+   with exactly:
+
+```ts
+    });
+
+    // Admin and doctors also learn which sessions are over with their SOAP
+    // note still unwritten, for the "No note" mark on the schedule card. A
+    // secretary gets the rows exactly as before: no note, no flag (TJ-023).
+    // (TJ-080)
+    if (!canAccessClinical(session.user)) {
+        return NextResponse.json(reservations);
+    }
+    const notes = await prisma.sOAPNote.findMany({
+        where: { reservationId: { in: reservations.map((r) => r.id) } },
+        select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
+    });
+    const noteOf = new Map(notes.map((n) => [n.reservationId, n]));
+    const now = new Date();
+    return NextResponse.json(
+        reservations.map((r) => ({ ...r, noteDue: isNoteDue(r, noteOf.get(r.id) ?? null, now) }))
+    );
+}
+```
+
+2. **`src/app/components/Calendar.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+    doctorNameSnapshot: string | null;
+    doctorColorSnapshot: string | null;
+}
+```
+
+   with exactly:
+
+```tsx
+    doctorNameSnapshot: string | null;
+    doctorColorSnapshot: string | null;
+    // Sent to admin and doctors only: the session is over and its SOAP note
+    // is still unwritten. (TJ-080)
+    noteDue?: boolean;
+}
+```
+
+   b. Replace exactly:
+
+```tsx
+                                                    showNoteOnCalendar={r.showNoteOnCalendar}
+                                                    isTwoHours={r.isTwoHours}
+                                                    onStatusChange={onStatusChange}
+                                                    onDuplicate={onDuplicate}
+```
+
+   with exactly:
+
+```tsx
+                                                    showNoteOnCalendar={r.showNoteOnCalendar}
+                                                    isTwoHours={r.isTwoHours}
+                                                    noteDue={r.noteDue}
+                                                    onStatusChange={onStatusChange}
+                                                    onDuplicate={onDuplicate}
+```
+
+3. **`src/app/components/ReservationSlot.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+import type { CSSProperties } from "react";
+import { isMissingPhone } from "@/lib/phone";
+import { Ban, CalendarPlus, DoorOpen, FileText, Hourglass, LogIn, LogOut, Pencil, StickyNote, Trash2, Undo2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { STATUS_COLORS, STATUS_LABELS } from "@/lib/reservationStatus";
+```
+
+   with exactly:
+
+```tsx
+import type { CSSProperties } from "react";
+import { isMissingPhone } from "@/lib/phone";
+import { Ban, CalendarPlus, DoorOpen, FileText, Hourglass, LogIn, LogOut, Pencil, PenLine, StickyNote, Trash2, Undo2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { STATUS_COLORS, STATUS_LABELS } from "@/lib/reservationStatus";
+```
+
+   b. Replace exactly:
+
+```tsx
+    showNoteOnCalendar?: boolean;
+    isTwoHours?: boolean;
+    onStatusChange: (id: number, status: string) => void;
+    // Optional: admin and secretary pass it; the doctor dashboard does not,
+```
+
+   with exactly:
+
+```tsx
+    showNoteOnCalendar?: boolean;
+    isTwoHours?: boolean;
+    // The session is over and its SOAP note is still unwritten. Sent to admin
+    // and doctors only, so a secretary's card never shows it. (TJ-080)
+    noteDue?: boolean;
+    onStatusChange: (id: number, status: string) => void;
+    // Optional: admin and secretary pass it; the doctor dashboard does not,
+```
+
+   c. Replace exactly:
+
+```tsx
+    showNoteOnCalendar,
+    isTwoHours,
+    onStatusChange,
+    onDuplicate,
+```
+
+   with exactly:
+
+```tsx
+    showNoteOnCalendar,
+    isTwoHours,
+    noteDue = false,
+    onStatusChange,
+    onDuplicate,
+```
+
+   d. Replace exactly:
+
+```tsx
+            } as CSSProperties}
+            onClick={() => onClick(id)}
+            title={`${patientName} — ${statusLabel} — ${doctorName}`}
+            aria-label={`${patientName}, ${statusLabel}, with ${doctorName} at ${time}`}
+        >
+            <div className="slot-main">
+```
+
+   with exactly:
+
+```tsx
+            } as CSSProperties}
+            onClick={() => onClick(id)}
+            title={`${patientName} — ${statusLabel}${noteDue ? " — No SOAP note" : ""} — ${doctorName}`}
+            aria-label={`${patientName}, ${statusLabel}${noteDue ? ", SOAP note not written" : ""}, with ${doctorName} at ${time}`}
+        >
+            <div className="slot-main">
+```
+
+   e. Replace exactly:
+
+```tsx
+                        <span className="slot-status" style={{ "--status": STATUS_COLORS[status] ?? "#cbd5e1" } as CSSProperties}>{statusLabel}</span>
+                    )}
+                    {/* A doctor is never sent the phone (TJ-054), so undefined
+                        hides it; a stored blank or "0" says so. (TJ-068d) */}
+```
+
+   with exactly:
+
+```tsx
+                        <span className="slot-status" style={{ "--status": STATUS_COLORS[status] ?? "#cbd5e1" } as CSSProperties}>{statusLabel}</span>
+                    )}
+                    {noteDue && (
+                        <span className="slot-nonote"><PenLine size={9} aria-hidden="true" />No note</span>
+                    )}
+                    {/* A doctor is never sent the phone (TJ-054), so undefined
+                        hides it; a stored blank or "0" says so. (TJ-068d) */}
+```
+
+   f. Replace exactly:
+
+```tsx
+                    letter-spacing: 0.02em; text-transform: uppercase;
+                }
+                .slot-main {
+                    display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; flex: 1;
+```
+
+   with exactly:
+
+```tsx
+                    letter-spacing: 0.02em; text-transform: uppercase;
+                }
+                /* The session is over and its SOAP note unwritten (TJ-080):
+                   amber on the status's dark pill, so it reads on every
+                   doctor colour. It holds its place; the phone gives way. */
+                .slot-nonote {
+                    flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.15rem;
+                    padding: 0 0.3rem; border-radius: 999px;
+                    background: rgba(13, 26, 31, 0.88); color: var(--staff-warn, #fbbf24);
+                    font-size: 0.6rem; font-weight: 700; line-height: 1.45;
+                    letter-spacing: 0.02em; text-transform: uppercase;
+                }
+                .slot-main {
+                    display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; flex: 1;
+```
+
+   g. Replace exactly:
+
+```tsx
+                        background: var(--status); box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+                    }
+                }
+```
+
+   with exactly:
+
+```tsx
+                        background: var(--status); box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+                    }
+                    /* And the note mark: an amber dot. (TJ-080) */
+                    .slot-nonote {
+                        width: 8px; height: 8px; padding: 0; font-size: 0;
+                        background: var(--staff-warn, #fbbf24); box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+                    }
+                    .slot-nonote :global(svg) { display: none; }
+                }
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0.
+2. `npm run build` — exit 0.
+3. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/app/api/reservations/route.ts` | `2bff432632b425ebb5bdad6c236f0611e75b3c33` |
+| `src/app/components/Calendar.tsx` | `d5e1e4edbac64c35eb606dcab69dd8ef5bdbdfd9` |
+| `src/app/components/ReservationSlot.tsx` | `ad13ae2bb5eefc5a4669af201d9f9d05df69db87` |
+
+4. `git diff feat/soap-notes-way-in --stat` — the three Scope files only.
+5. Runtime checks are **waived**, as in TJ-080a.
+
+**Done when:**
+- [ ] The three files match the blobs in Verification 3
+- [ ] Verification 1–4 pass, re-run by the planner
+- [ ] Previewed with TJ-080a–c, and the user said OK before merge
