@@ -2184,6 +2184,52 @@ button.staff-row-name {
   font-size: var(--staff-size-xs);
   color: var(--staff-faint);
 }
+/* Time-of-day badge under each staff time box (TJ-079a,
+   components/TimeOfDayBadge.tsx): a small sky whose sun or moon turns to the
+   chosen hour, and the period in words, so a wrong AM or PM shows before
+   Save. The arm turns about the middle of the horizon, in SVG units. */
+.staff-tod {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--staff-size-sm);
+  color: var(--staff-muted);
+}
+.staff-tod-sky {
+  flex: none;
+  overflow: hidden;
+}
+.staff-tod-track {
+  fill: none;
+  stroke: var(--staff-border-strong);
+  stroke-dasharray: 2 2.5;
+}
+.staff-tod-horizon {
+  stroke: var(--staff-border-strong);
+}
+.staff-tod-arm {
+  transform-origin: 22px 21.5px;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.staff-tod-sun,
+.staff-tod-glow {
+  fill: var(--staff-warn);
+}
+.staff-tod-glow {
+  opacity: 0.25;
+}
+.staff-tod-moon {
+  fill: var(--staff-info);
+}
+.staff-tod-word {
+  color: var(--staff-text);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-tod-arm {
+    transition: none;
+  }
+}
 .staff-field-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
