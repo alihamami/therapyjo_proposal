@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { isMissingPhone } from "@/lib/phone";
 import StaffModal from "@/app/components/StaffModal";
 import StaffSkeleton from "@/app/components/StaffSkeleton";
+import TimeOfDayBadge from "@/app/components/TimeOfDayBadge";
 
 interface Doctor { id: string; name: string; color: string | null; }
 interface PatientResult { id: number; name: string; phone1: string; }
@@ -189,7 +190,7 @@ function SecretaryNewReservationForm() {
                         <h2 className="staff-form-card-title">Schedule</h2>
                         <div className="staff-field-row">
                             <div className="staff-field"><label htmlFor="res-date">Date</label><input id="res-date" type="date" value={form.sessionDate} onChange={(e) => setForm({ ...form, sessionDate: e.target.value })} /></div>
-                            <div className="staff-field"><label htmlFor="res-time">Time</label><input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} /></div>
+                            <div className="staff-field"><label htmlFor="res-time">Time</label><input id="res-time" type="time" value={form.sessionTime} onChange={(e) => setForm({ ...form, sessionTime: e.target.value })} /><TimeOfDayBadge time={form.sessionTime} /></div>
                         </div>
                         <div className="staff-field-row">
                             <div className="staff-field">
