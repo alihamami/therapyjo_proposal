@@ -198,7 +198,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-079 | Show morning / afternoon / evening beside every booking time | SPLIT — **complete**: TJ-079a and TJ-079b merged to `master` on 2026-12-15 after the user's review, stacked on TJ-078; **pushed and deployed 2026-12-15 in `e9237e2`**, Vercel `success` | — |
 | TJ-079a | The time-of-day badge, on the two new-booking screens | DONE — task commit `4691ec6`, merged to `master` as `8040873` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **pushed and deployed 2026-12-15 in `e9237e2`** | `feat/time-of-day-badge` |
 | TJ-079b | The time-of-day badge on the edit screens and the duplicate popups | DONE — task commit `ea7a00a`, merged to `master` as `9279a06` with `--no-ff` on 2026-12-15 after the user's review; planner-verified and previewed; **pushed and deployed 2026-12-15 in `e9237e2`** | `feat/time-of-day-badge-rest` |
-| TJ-080 | SOAP notes still to write: a tab, marked and grouped by doctor | BLOCKED — pass run 2026-12-15; waiting on the user's design decisions N1–N5 (design canvas) and one read-only live measurement; split proposed as TJ-080a–d | — |
+| TJ-080 | SOAP notes still to write: a tab, marked and grouped by doctor | BLOCKED — pass run and live data measured 2026-12-15; waiting on the user's decisions N1–N7 (design canvas); split proposed as TJ-080a–d | — |
 | TJ-080a | Server: the day's sessions still needing a note | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
 | TJ-080b | The SOAP Notes page | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
 | TJ-080c | The way in: menu item, badge, dashboard chip; session page opens on SOAP | BACKLOG — sketched in TJ-080; pass owed after the decisions | — |
@@ -27450,7 +27450,7 @@ insert exactly:
 
 ### TJ-080 — SOAP notes still to write: a tab, marked and grouped by doctor
 
-- **Status:** BLOCKED. The planning pass ran on 2026-12-15. It waits on **the user's design decisions N1–N5**, drawn on the planner's mockup (private design canvas `https://claude.ai/artifact/DSJS4RBvVHUhvnc2aRMsM7`), and on **one read-only measurement** of how statuses and SOAP notes are used on live data. The Supabase dashboard session in Chrome had expired, so the query has not run yet. TJ-080a–d are sketched below. Each gets its own pass (anchors, literals, verification) once the decisions are in.
+- **Status:** BLOCKED. The planning pass ran on 2026-12-15. It waits on **the user's decisions N1–N7**. N1–N5 are drawn on the planner's mockup (private design canvas `https://claude.ai/artifact/DSJS4RBvVHUhvnc2aRMsM7`); N6 and N7 come from the live measurement, run the same day (below). TJ-080a–d are sketched below. Each gets its own pass (anchors, literals, verification) once the decisions are in.
 - **Why:** User request, 2026-12-15: "patients who's soap notes for the day aren't yet filled need to be marked and grouped into a tab placed well on the interface. When you enter that tab you need to be able to show by doctor or all." Today nothing says a note is missing. The schedule card does not show it and the menu has no count. Only the admin's Session Details popup says "No SOAP note yet.", one session at a time.
 
 **Planning pass:** 2026-12-15, on `master` at `8c0a046`.
@@ -27464,7 +27464,7 @@ Confirmed:
 - **Who writes it.** A doctor writes it on `/doctor/session/[id]`, on the SOAP tab, for their own sessions only (TJ-062). An admin writes it in the popup on the patient file, opened by `/admin/patients/<patientId>?soap=<reservationId>` (TJ-065). A secretary may neither read nor write it (`canAccessClinical`, TJ-023).
 - **The menu bar already takes a count.** `StaffNavEntry` has `badge?: number`, drawn as `.staff-nav-badge` (amber `#f59e0b`, as for the Approvals count). The admin layout refetches its count on every `pathname` change. The doctor layout is a static array and would have to hold state.
 - **The day header already has a slot for a warning chip.** `DayHeader`'s `extra` holds the admin's "Possible duplicates →" link, styled `.staff-day-chip-warn`. The doctor dashboard passes no `extra`.
-- **Statuses.** There are seven, with transitions in `VALID_TRANSITIONS`. Nothing makes staff move a session past Scheduled, so counting Checked Out alone may undercount. This is to be measured.
+- **Statuses.** There are seven, with transitions in `VALID_TRANSITIONS`. Nothing makes staff move a session past Scheduled, and the live data shows they don't (below).
 - **When a session ends.** `sessionTime` is stored as the instant of `${date}T${time}`, parsed on the server (`TZ=Asia/Amman`), and `isTwoHours` gives 60 or 120 minutes. "The booked end has passed" is therefore `sessionTime + length <= now`, with no timezone guesswork.
 - **Doctors and the 09:30 rule.** `sessionsHiddenFrom` hides today from a doctor until 09:30 Amman time (TJ-064). Any new endpoint must apply it. The doctor's page shows the dashboard's "opens at 9:30" notice until then.
 - **Day boundary.** `todayISO()` in `DayHeader.tsx` is today in **UTC**, so from 00:00 to 03:00 Amman the dashboards open on yesterday. `firstHiddenScheduleDay` reads Amman time explicitly. The badge's "today" must come from the server, in Amman time.
@@ -27473,18 +27473,20 @@ Confirmed:
 **Definition (decision N1, recommended 1A).** On a given day, a session **needs a note** when it is not Cancelled or No Show and its note is missing or blank. It is **Due** once it is over: it is Checked Out, or its booked end has passed. Otherwise it is **Later today**. On a past day, every session that needs a note is Due. On a future day, none is.
 
 **Decisions for the user.** Each is drawn on the canvas, with the recommended option first.
-- **N1 — Which sessions count.** **1A**, as defined above; it works even when staff don't move statuses. Or 1B: Checked Out only.
+- **N1 — Which sessions count.** **1A**, as defined above. 1B (Checked Out only) is **not viable**: no session has ever been checked out (measured below).
 - **N2 — Where the tab lives.** **2A**: a top-level **SOAP Notes** item in the menu bar, after Dashboard for the admin and after My Schedule for a doctor, with an amber count of today's Due notes, plus an "N SOAP notes due →" chip in the dashboard's day header. Or 2B: a second tab inside the dashboard beside the schedule, with no menu item.
 - **N3 — By doctor or all.** **3A**: a row of doctor chips under the header, "All doctors" first, each with its own count. All groups the Due list under each doctor's name. Or 3B: the schedule's doctor dropdown and one flat list.
 - **N4 — Marked on the schedule.** **4A**: an amber "No note" pill on the card of a Due session, on the admin and doctor dashboards, never sent to a secretary. It shrinks to a dot in narrow columns, as the status does. Or 4B: no card marker.
 - **N5 — Who gets it.** **5A**: the admin and doctors. A doctor opens on **Mine**, and their badge counts their own sessions. They can switch to All or to a colleague; a colleague's rows are read-only and offer Open instead of Write note. Or 5B: the secretary too, as names and counts only, never the note.
-- **As drawn, no choice needed:** the page opens on today, and Yesterday / Today / Tomorrow and the date picker reach other days. The badge counts today only. A Due row shows the time, patient, status and how long ago the session ended, with Write note. For an admin that opens the patient file's SOAP popup (`?soap=`); for a doctor it opens the session page on its SOAP tab. When nothing is due, the page shows a "Every note is written" empty state. At phone width the rows become cards.
+- **N6 — Earlier days** (not drawn). **6A**: under today's list, a quiet line "N more from the last 7 days →" opens those days, so a note missed yesterday does not vanish when the day turns. Or 6B: one day at a time only; Yesterday steps back, and the badge forgets yesterday at midnight.
+- **N7 — Every doctor?** (not drawn). One doctor wrote no note in 114 sessions over the last 30 days. **7A**: count every doctor; if that doctor does not write SOAP notes by design, the user says so and the plan changes. Or 7B: leave chosen doctors out, which needs a per-doctor setting (a bigger change, its own task).
+- **As drawn, no choice needed:** the page opens on today, and Yesterday / Today / Tomorrow and the date picker reach other days. The badge counts today's Due notes. A Due row shows the booked time range, the patient and how long ago the session ended, with Write note. It shows no status: it would always read Scheduled. For an admin that opens the patient file's SOAP popup (`?soap=`); for a doctor it opens the session page on its SOAP tab. When nothing is due, the page shows a "Every note is written" empty state. At phone width the rows become cards.
 
-**Proposed split.** Each part is five files or fewer; their passes are owed once N1–N5 are answered.
+**Proposed split.** Each part is five files or fewer; their passes are owed once N1–N7 are answered.
 
 | ID | Title | Files | Depends on |
 |---|---|---|---|
-| TJ-080a | Server: the day's sessions still needing a note | `src/lib/soapNote.ts` (new: the blank-note test, a session's end, Due or Later); `src/app/api/reservations/soap-due/route.ts` (new: `GET ?date=&doctorId=`, plus `?count=1` for the badge; admin and doctor only; the 09:30 rule; today in Amman time); `src/lib/clinicHours.ts` (an Amman-today helper beside `firstHiddenScheduleDay`) | — |
+| TJ-080a | Server: the day's sessions still needing a note | `src/lib/soapNote.ts` (new: the blank-note test, a session's end, Due or Later; with 6A, a 7-day range too); `src/app/api/reservations/soap-due/route.ts` (new: `GET ?date=&doctorId=`, plus `?count=1` for the badge; admin and doctor only; the 09:30 rule; today in Amman time); `src/lib/clinicHours.ts` (an Amman-today helper beside `firstHiddenScheduleDay`) | — |
 | TJ-080b | The SOAP Notes page | `src/app/components/SoapNotesDue.tsx` (new, shared by both roles); `src/app/admin/soap-notes/page.tsx` (new); `src/app/doctor/soap-notes/page.tsx` (new); `src/app/globals.css` (append) | TJ-080a |
 | TJ-080c | The way in: the menu item, its badge and the dashboard chip; the session page opens on its SOAP tab | `src/app/admin/layout.tsx`; `src/app/doctor/layout.tsx`; `src/app/admin/page.tsx`; `src/app/doctor/page.tsx`; `src/app/doctor/session/[id]/page.tsx` (`?tab=soap`, plus TJ-024's fix for the SOAP save if folded in) | TJ-080a, TJ-080b |
 | TJ-080d | The "No note" pill on schedule cards (only with 4A) | `src/app/api/reservations/route.ts` (day view: a `noteDue` flag, for clinical roles only); `src/app/components/Calendar.tsx`; `src/app/components/ReservationSlot.tsx` | TJ-080a |
@@ -27495,4 +27497,10 @@ Confirmed:
   - The badge adds one small query per page change, as Approvals does.
   - Before 09:30, a doctor gets no count and no rows.
   - A colleague's row must not offer Write note (TJ-062).
-- **Measurement owed.** Read-only, in the Supabase SQL editor, counts only: the status mix and note coverage over the last 30 days and all time, per doctor, per month since June, and sessions per day. It decides whether 1B is viable and how large the backlog of earlier days is. The query is saved in the planner's scratchpad (`tj080/measure.sql`).
+
+**Live measurement, 2026-12-15 at about 18:50 Amman time.** A read-only `SELECT` in the Supabase SQL editor, counts only; the query is in the planner's scratchpad (`tj080/measure.sql`).
+- **Statuses are not used.** Last 30 days (Nov 15 – Dec 14): 958 Scheduled, 26 Cancelled, 1 With Doctor, **0 Checked Out**. All days before today: 3,007 Scheduled, 44 Cancelled, 22 Waiting, 12 Checked In, 2 With Doctor, **0 Checked Out**, 0 No Show. So Due must come from the booked end time, and a status column would always read Scheduled.
+- **Coverage.** Sessions run from 2026-09-01 (booked to 2026-12-23); the first SOAP note was written on 2026-10-12. Sessions with a note, Cancelled and No Show left out: September 82 of 657, October 408 of 959, November 634 of 993, December 347 of 517 (through the 23rd, so including future bookings). Last 30 days: 666 of 959. No saved note is blank, so in practice "missing" means "no note row".
+- **Volume.** 26 days with sessions in the last 30: 38 sessions a day on average, 51 at most. Today: 40 sessions, 25 with a note when the query ran.
+- **By doctor, last 30 days.** Six doctors wrote notes for 71% to 86% of their sessions. **One doctor wrote 0 of 114** (decision N7), and one with 8 sessions wrote 1.
+- **Backlog.** About 293 sessions in the last 30 days have no note, 114 of them that one doctor's. Across all days about 1,600 have none, most from September and October, before notes were in use (decision N6).
