@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth";
 import { canAccessClinical, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
 import { logPatientActivity } from "@/lib/audit";
 import { checkSessionTime } from "@/lib/clinicHours";
-import { isNoteDue } from "@/lib/soapNote";
+import { isFirstSession, isNoteDue } from "@/lib/soapNote";
+import { firstSessionStarts } from "@/lib/firstSessions";
 
 // GET /api/reservations?date=YYYY-MM-DD&doctorId=xxx
 export async function GET(req: NextRequest) {
@@ -89,18 +90,28 @@ export async function GET(req: NextRequest) {
     // Admin and doctors also learn which sessions are over with their SOAP
     // note still unwritten, for the "No note" mark on the schedule card. A
     // secretary gets the rows exactly as before: no note, no flag (TJ-023).
-    // (TJ-080)
+    // (TJ-080) A doctor is marked only their own sessions, and nobody a
+    // patient's first session (TJ-081).
     if (!canAccessClinical(session.user)) {
         return NextResponse.json(reservations);
     }
-    const notes = await prisma.sOAPNote.findMany({
-        where: { reservationId: { in: reservations.map((r) => r.id) } },
-        select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
-    });
+    const [notes, firstStarts] = await Promise.all([
+        prisma.sOAPNote.findMany({
+            where: { reservationId: { in: reservations.map((r) => r.id) } },
+            select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
+        }),
+        firstSessionStarts(reservations.map((r) => r.patientId)),
+    ]);
     const noteOf = new Map(notes.map((n) => [n.reservationId, n]));
     const now = new Date();
+    const doctorOnly = session.user.role === "DOCTOR" ? session.user.id : null;
     return NextResponse.json(
-        reservations.map((r) => ({ ...r, noteDue: isNoteDue(r, noteOf.get(r.id) ?? null, now) }))
+        reservations.map((r) => ({
+            ...r,
+            noteDue:
+                (doctorOnly === null || r.doctorId === doctorOnly) &&
+                isNoteDue(r, noteOf.get(r.id) ?? null, now, isFirstSession(firstStarts, r)),
+        }))
     );
 }
 

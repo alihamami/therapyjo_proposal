@@ -6,6 +6,11 @@
 // session had ever been Checked Out), so a note falls due when the session's
 // booked time is over, not on a status. Cancelled and No Show sessions never
 // need one.
+//
+// Nor does a patient's first session (user decision, 2026-12-16): the
+// earliest of their sessions that was not Cancelled or No Show. A note
+// written there still counts as written; it is only never asked for.
+// firstSessions.ts finds those sessions in the database. (TJ-081)
 
 /** The four boxes of a SOAP note, as the endpoints select them. */
 export type SoapText = {
@@ -32,13 +37,29 @@ export function sessionEnd(sessionTime: Date | string, isTwoHours: boolean): Dat
     return new Date(new Date(sessionTime).getTime() + (isTwoHours ? 120 : 60) * 60 * 1000);
 }
 
-/** Is this session's note due: still unwritten once its booked time is over? */
+/**
+ * Is this the patient's first session? `firstStarts` maps each patient to
+ * when their first session starts (firstSessionStarts in firstSessions.ts).
+ */
+export function isFirstSession(
+    firstStarts: Map<number, number>,
+    session: { patientId: number; sessionTime: Date | string }
+): boolean {
+    return firstStarts.get(session.patientId) === new Date(session.sessionTime).getTime();
+}
+
+/**
+ * Is this session's note due: still unwritten once its booked time is over,
+ * and not the patient's first session?
+ */
 export function isNoteDue(
     session: { status: string; sessionTime: Date | string; isTwoHours: boolean },
     note: SoapText | undefined,
-    now: Date = new Date()
+    now: Date = new Date(),
+    firstSession = false
 ): boolean {
     if ((NO_NOTE_NEEDED as readonly string[]).includes(session.status)) return false;
+    if (firstSession) return false;
     if (hasSoapText(note)) return false;
     return sessionEnd(session.sessionTime, session.isTwoHours) <= now;
 }
