@@ -3,20 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { canAccessClinical, sessionsHiddenFrom } from "@/lib/permissions";
 import { ammanToday } from "@/lib/clinicHours";
-import { NO_NOTE_NEEDED, hasSoapText, sessionEnd } from "@/lib/soapNote";
+import { NO_NOTE_NEEDED, hasSoapText, isFirstSession, sessionEnd } from "@/lib/soapNote";
+import { firstSessionStarts } from "@/lib/firstSessions";
 
 // GET /api/reservations/soap-due?from=YYYY-MM-DD&to=YYYY-MM-DD
 //
 // The sessions on those days whose SOAP note is still unwritten, oldest
 // first, each marked `due` once its booked time is over. Both days default to
 // today in Amman, and `to` to `from`. Cancelled and No Show sessions never
-// need a note and are left out. Every doctor's sessions come back: the SOAP
-// Notes page filters by doctor itself, so its counts per doctor need no
-// second request.
+// need a note and are left out, and so is each patient's first session
+// (TJ-081). An admin gets every doctor's sessions: the SOAP Notes page
+// filters by doctor itself, so its counts per doctor need no second request.
+// A doctor gets only their own (user decision, 2026-12-16, TJ-081).
 //
 // With &count=1 it answers { due } instead: how many of them are due, for
-// the menu badge and the dashboard chip. A doctor counts only their own
-// sessions; an admin counts everyone's.
+// the menu badge and the dashboard chip, counted the same way.
 //
 // Admin and doctors only, like the notes themselves (canAccessClinical,
 // TJ-023). A doctor is sent nothing from a day that has not opened (TJ-064).
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
         where: {
             sessionDate: { gte: start, lt: hiddenFrom && hiddenFrom < end ? hiddenFrom : end },
             status: { notIn: [...NO_NOTE_NEEDED] },
-            ...(countOnly && session.user.role === "DOCTOR" && { doctorId: session.user.id }),
+            ...(session.user.role === "DOCTOR" && { doctorId: session.user.id }),
         },
         select: {
             id: true,
@@ -74,9 +75,11 @@ export async function GET(req: NextRequest) {
         orderBy: [{ sessionDate: "asc" }, { sessionTime: "asc" }],
     });
 
+    const unwritten = reservations.filter((r) => !hasSoapText(r.soapNote));
+    const firstStarts = await firstSessionStarts(unwritten.map((r) => r.patient.id));
     const now = new Date();
-    const rows = reservations
-        .filter((r) => !hasSoapText(r.soapNote))
+    const rows = unwritten
+        .filter((r) => !isFirstSession(firstStarts, { patientId: r.patient.id, sessionTime: r.sessionTime }))
         .map((r) => ({
             id: r.id,
             sessionDate: r.sessionDate,

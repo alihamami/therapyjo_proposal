@@ -3,9 +3,10 @@
 // The SOAP Notes page (TJ-080; decided 2026-12-15 against the planner's
 // mockup: 2A, 3A, 5A, 6A, 7A). One day's sessions whose SOAP note is still
 // unwritten: Due first (the booked time is over), grouped by doctor, then the
-// rest of the day under Later. A row of doctor chips, each with its count,
-// shows everyone or one doctor. A doctor opens on their own sessions and can
-// write only those; a colleague's open read-only (TJ-062). A line under the
+// rest of the day under Later. An admin gets a row of doctor chips, each with
+// its count, to show everyone or one doctor. A doctor sees only their own
+// sessions, so gets no chips; the server sends them nothing else, and leaves
+// out every patient's first session for both roles (TJ-081). A line under the
 // day counts the notes still missing from the 7 days before it and opens
 // them. Mounted by /admin/soap-notes and /doctor/soap-notes; the styles are
 // the .staff-soap-* rules in globals.css, the header reuses .staff-day-*.
@@ -80,8 +81,7 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
         return asked && DAY.test(asked) ? asked : ammanToday();
     });
     const [showEarlier, setShowEarlier] = useState(false);
-    // null until a chip is clicked: a doctor then starts on their own
-    // sessions, an admin on everyone's.
+    // An admin's chip choice; null, everyone's, until one is clicked.
     const [filter, setFilter] = useState<string | null>(null);
     const [rows, setRows] = useState<DueRow[]>([]);
     const [earlier, setEarlier] = useState<DueRow[]>([]);
@@ -91,7 +91,7 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
     const [now, setNow] = useState(() => new Date());
 
     const isDoctor = me?.role === "DOCTOR";
-    const active = filter ?? (isDoctor && me?.id ? me.id : "all");
+    const active = isDoctor && me?.id ? me.id : filter ?? "all";
     const today = ammanToday(now);
 
     // A doctor sees a day only once it opens at 09:30 (TJ-064); the server
@@ -128,12 +128,15 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
         return () => clearInterval(timer);
     }, [load]);
 
+    // The doctors are for the admin's chips only.
+    const role = me?.role;
     useEffect(() => {
+        if (!role || role === "DOCTOR") return;
         fetch("/api/employees/doctors")
             .then((res) => (res.ok ? res.json() : []))
             .then((data) => setDoctors(Array.isArray(data) ? data.filter((d: Doctor & { status: string }) => d.status === "ACTIVE") : []))
             .catch(() => {});
-    }, []);
+    }, [role]);
 
     const pickDate = (next: string) => {
         setDate(next);
@@ -146,12 +149,8 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
     const counted = showEarlier ? earlierDue : rows.filter((r) => r.due);
     const countFor = (id: string) => counted.filter((r) => id === "all" || doctorKey(r) === id).length;
 
-    const chips: { id: string; label: string; color?: string | null }[] = isDoctor && me?.id
-        ? [
-            { id: me.id, label: "Mine", color: doctors.find((d) => d.id === me.id)?.color ?? null },
-            { id: "all", label: "All doctors" },
-            ...doctors.filter((d) => d.id !== me.id).map((d) => ({ id: d.id, label: d.name, color: d.color })),
-        ]
+    const chips: { id: string; label: string; color?: string | null }[] = isDoctor
+        ? []
         : [
             { id: "all", label: "All doctors" },
             ...doctors.map((d) => ({ id: d.id, label: d.name, color: d.color })),
@@ -166,8 +165,8 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
 
     // Where Write note goes. An admin writes in the popup on the patient file
     // (TJ-065); a doctor on the session page's SOAP tab, for their own
-    // sessions only. A colleague's session, or one whose doctor was deleted,
-    // opens read-only instead (TJ-062).
+    // sessions only, which since TJ-081 are all a doctor is sent. Any other
+    // session, or one whose doctor was deleted, opens read-only (TJ-062).
     const action = (r: DueRow) => {
         if (portal === "admin") {
             return { href: `/admin/patients/${r.patient.id}?soap=${r.id}`, label: "Write note", write: true };
@@ -352,7 +351,7 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
                 <p className="staff-soap-hint staff-soap-earlier-title">Still missing from the 7 days before {formatDay(date)}.</p>
             )}
 
-            <div className="staff-soap-chips" role="group" aria-label="Doctor">
+            {chips.length > 0 && <div className="staff-soap-chips" role="group" aria-label="Doctor">
                 {chips.map((c) => {
                     const count = countFor(c.id);
                     return (
@@ -372,7 +371,7 @@ export default function SoapNotesDue({ portal }: { portal: "admin" | "doctor" })
                         </button>
                     );
                 })}
-            </div>
+            </div>}
 
             {body}
         </div>
