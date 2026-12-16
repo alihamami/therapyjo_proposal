@@ -203,6 +203,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-080b | The SOAP Notes page | DONE — task commit `7028801`, merged to `master` as `6b94281` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-notes-page` |
 | TJ-080c | The way in: menu item, badge and dashboard chip; a failed SOAP save says so | DONE — task commit `a4ebb69`, merged to `master` as `24f4ae8` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-notes-way-in` |
 | TJ-080d | The "No note" pill on schedule cards | DONE — task commit `328b3ca`, merged to `master` as `827f6aa` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-card-marker` |
+| TJ-081 | SOAP Notes: a first session needs no note; a doctor sees only their own | READY — pass 2026-12-16; files pinned by blob hash | `feat/soap-due-scope` |
 
 ---
 
@@ -29057,3 +29058,423 @@ import { STATUS_COLORS, STATUS_LABELS } from "@/lib/reservationStatus";
 - [ ] The three files match the blobs in Verification 3
 - [ ] Verification 1–4 pass, re-run by the planner
 - [ ] Previewed with TJ-080a–c, and the user said OK before merge
+
+---
+
+### TJ-081 — SOAP Notes: a first session needs no note; a doctor sees only their own
+
+- **Status:** READY. Planning pass 2026-12-16 on `master` at `c656569`, at the user's request the same day: "we need it so that soap notes for a client's first session isnt required, and we need to have each doctor be able to view their own soap notes dues only. also the admin account is noor hamami so when the admin fills soap notes it's actually noor hamami. and allow the admin to view all soap notes dues (like current)". The planner built it first in a throwaway worktree: `tsc` 0, `next build` 0, 21 `PASS`, and a mocked preview as admin and as doctor. Every file below is that build, and Verification pins its blob hashes.
+- **Branch:** `feat/soap-due-scope`, cut from `master` at the commit that adds this pass.
+- **Why, and what changes:**
+  - **A patient's first session needs no note.** It leaves the SOAP Notes page, its card gets no "No note" pill, and it counts in no badge or chip. "First" is the earliest of the patient's sessions that was not Cancelled or No Show, over everything they have booked, not just the days shown. A note written there still counts as written; it is only never asked for. Measured 2026-12-16 at 17:45 Amman (read-only, counts only): of the 31 notes then missing from Dec 9–15, **8 were first sessions**; of the day's 20 unwritten, **3**; **174 of 631** patients do have a note on their first session; **no** session's time falls on a different day from its `sessionDate`, so the earliest `sessionTime` is the first session; **one** patient has two bookings at the same first instant, and both count as first. Bookings reach back to 2026-01-16, so a patient whose care began before that has their earliest booking here treated as first; with the page's 8-day window that touches only someone not seen since January.
+  - **A doctor sees only their own.** The endpoint sends a doctor only their own sessions, for the list as well as the count (before, only the count). The page shows a doctor no chips; their schedule shows the pill on their own cards only. Their menu badge and dashboard chip already counted their own; first sessions now drop out of those too.
+  - **The admin: as now.** Every doctor, with the chips. The admin account, Noor Hamami, is a separate user from the doctor account of the same name whose sessions fill the schedule (the doctor list returns role `DOCTOR` only), and Noor writes her notes from the admin side, which is unchanged: her own list is the "Noor Hamami" chip.
+  - **The secretary:** unchanged.
+  - **Cost:** one grouped query per request on `soap-due` and on the day view of `GET /api/reservations` (`groupBy` patient over those patients' bookings).
+
+**Scope — touch only these:**
+- `src/lib/firstSessions.ts`
+- `src/lib/soapNote.ts`
+- `src/app/api/reservations/soap-due/route.ts`
+- `src/app/api/reservations/route.ts`
+- `src/app/components/SoapNotesDue.tsx`
+
+**Do not touch:** the layouts and dashboards (their counts follow the server); the month-counts and patient modes of `GET /api/reservations`, and its `POST`; `prisma/schema.prisma`. No schema change, no new dependency, and no database command of any kind (`prisma db push`, `migrate`, `seed`): the only database is production.
+
+**Instructions.** Each "replace" anchor below occurs exactly once in its file. Apply them in order.
+
+1. **Create `src/lib/firstSessions.ts`** with exactly:
+
+```ts
+import { prisma } from "@/lib/prisma";
+import { NO_NOTE_NEEDED } from "@/lib/soapNote";
+
+// Each patient's first session, which needs no SOAP note (user decision,
+// 2026-12-16; see soapNote.ts). Server only: it reads the database. (TJ-081)
+//
+// "First" is the earliest of the patient's sessions that was not Cancelled
+// or No Show, counted over everything they have booked, not just the days
+// being shown. sessionTime holds the full date and time (measured
+// 2026-12-16: no session's time falls on a day other than its sessionDate),
+// so the earliest sessionTime is the first session. Two sessions booked at
+// the same first instant (one patient, measured) both count as first.
+
+/** When each of these patients' first session starts, in ms, by patient id. */
+export async function firstSessionStarts(patientIds: number[]): Promise<Map<number, number>> {
+    const ids = [...new Set(patientIds)];
+    if (ids.length === 0) return new Map();
+    const firsts = await prisma.reservation.groupBy({
+        by: ["patientId"],
+        where: { patientId: { in: ids }, status: { notIn: [...NO_NOTE_NEEDED] } },
+        _min: { sessionTime: true },
+    });
+    const starts = new Map<number, number>();
+    for (const f of firsts) {
+        if (f._min.sessionTime) starts.set(f.patientId, f._min.sessionTime.getTime());
+    }
+    return starts;
+}
+```
+
+2. **`src/lib/soapNote.ts`**
+
+   a. Replace exactly:
+
+```ts
+// booked time is over, not on a status. Cancelled and No Show sessions never
+// need one.
+```
+
+   with exactly:
+
+```ts
+// booked time is over, not on a status. Cancelled and No Show sessions never
+// need one.
+//
+// Nor does a patient's first session (user decision, 2026-12-16): the
+// earliest of their sessions that was not Cancelled or No Show. A note
+// written there still counts as written; it is only never asked for.
+// firstSessions.ts finds those sessions in the database. (TJ-081)
+```
+
+   b. Replace exactly:
+
+```ts
+/** Is this session's note due: still unwritten once its booked time is over? */
+export function isNoteDue(
+    session: { status: string; sessionTime: Date | string; isTwoHours: boolean },
+    note: SoapText | undefined,
+    now: Date = new Date()
+): boolean {
+    if ((NO_NOTE_NEEDED as readonly string[]).includes(session.status)) return false;
+    if (hasSoapText(note)) return false;
+```
+
+   with exactly:
+
+```ts
+/**
+ * Is this the patient's first session? `firstStarts` maps each patient to
+ * when their first session starts (firstSessionStarts in firstSessions.ts).
+ */
+export function isFirstSession(
+    firstStarts: Map<number, number>,
+    session: { patientId: number; sessionTime: Date | string }
+): boolean {
+    return firstStarts.get(session.patientId) === new Date(session.sessionTime).getTime();
+}
+
+/**
+ * Is this session's note due: still unwritten once its booked time is over,
+ * and not the patient's first session?
+ */
+export function isNoteDue(
+    session: { status: string; sessionTime: Date | string; isTwoHours: boolean },
+    note: SoapText | undefined,
+    now: Date = new Date(),
+    firstSession = false
+): boolean {
+    if ((NO_NOTE_NEEDED as readonly string[]).includes(session.status)) return false;
+    if (firstSession) return false;
+    if (hasSoapText(note)) return false;
+```
+
+3. **`src/app/api/reservations/soap-due/route.ts`**
+
+   a. Replace exactly:
+
+```ts
+import { NO_NOTE_NEEDED, hasSoapText, sessionEnd } from "@/lib/soapNote";
+
+// GET /api/reservations/soap-due?from=YYYY-MM-DD&to=YYYY-MM-DD
+//
+// The sessions on those days whose SOAP note is still unwritten, oldest
+// first, each marked `due` once its booked time is over. Both days default to
+// today in Amman, and `to` to `from`. Cancelled and No Show sessions never
+// need a note and are left out. Every doctor's sessions come back: the SOAP
+// Notes page filters by doctor itself, so its counts per doctor need no
+// second request.
+//
+// With &count=1 it answers { due } instead: how many of them are due, for
+// the menu badge and the dashboard chip. A doctor counts only their own
+// sessions; an admin counts everyone's.
+```
+
+   with exactly:
+
+```ts
+import { NO_NOTE_NEEDED, hasSoapText, isFirstSession, sessionEnd } from "@/lib/soapNote";
+import { firstSessionStarts } from "@/lib/firstSessions";
+
+// GET /api/reservations/soap-due?from=YYYY-MM-DD&to=YYYY-MM-DD
+//
+// The sessions on those days whose SOAP note is still unwritten, oldest
+// first, each marked `due` once its booked time is over. Both days default to
+// today in Amman, and `to` to `from`. Cancelled and No Show sessions never
+// need a note and are left out, and so is each patient's first session
+// (TJ-081). An admin gets every doctor's sessions: the SOAP Notes page
+// filters by doctor itself, so its counts per doctor need no second request.
+// A doctor gets only their own (user decision, 2026-12-16, TJ-081).
+//
+// With &count=1 it answers { due } instead: how many of them are due, for
+// the menu badge and the dashboard chip, counted the same way.
+```
+
+   b. Replace exactly:
+
+```ts
+            ...(countOnly && session.user.role === "DOCTOR" && { doctorId: session.user.id }),
+```
+
+   with exactly:
+
+```ts
+            ...(session.user.role === "DOCTOR" && { doctorId: session.user.id }),
+```
+
+   c. Replace exactly:
+
+```ts
+    const now = new Date();
+    const rows = reservations
+        .filter((r) => !hasSoapText(r.soapNote))
+```
+
+   with exactly:
+
+```ts
+    const unwritten = reservations.filter((r) => !hasSoapText(r.soapNote));
+    const firstStarts = await firstSessionStarts(unwritten.map((r) => r.patient.id));
+    const now = new Date();
+    const rows = unwritten
+        .filter((r) => !isFirstSession(firstStarts, { patientId: r.patient.id, sessionTime: r.sessionTime }))
+```
+
+4. **`src/app/api/reservations/route.ts`**
+
+   a. Replace exactly:
+
+```ts
+import { isNoteDue } from "@/lib/soapNote";
+```
+
+   with exactly:
+
+```ts
+import { isFirstSession, isNoteDue } from "@/lib/soapNote";
+import { firstSessionStarts } from "@/lib/firstSessions";
+```
+
+   b. Replace exactly:
+
+```ts
+    // secretary gets the rows exactly as before: no note, no flag (TJ-023).
+    // (TJ-080)
+    if (!canAccessClinical(session.user)) {
+        return NextResponse.json(reservations);
+    }
+    const notes = await prisma.sOAPNote.findMany({
+        where: { reservationId: { in: reservations.map((r) => r.id) } },
+        select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
+    });
+    const noteOf = new Map(notes.map((n) => [n.reservationId, n]));
+    const now = new Date();
+    return NextResponse.json(
+        reservations.map((r) => ({ ...r, noteDue: isNoteDue(r, noteOf.get(r.id) ?? null, now) }))
+    );
+```
+
+   with exactly:
+
+```ts
+    // secretary gets the rows exactly as before: no note, no flag (TJ-023).
+    // (TJ-080) A doctor is marked only their own sessions, and nobody a
+    // patient's first session (TJ-081).
+    if (!canAccessClinical(session.user)) {
+        return NextResponse.json(reservations);
+    }
+    const [notes, firstStarts] = await Promise.all([
+        prisma.sOAPNote.findMany({
+            where: { reservationId: { in: reservations.map((r) => r.id) } },
+            select: { reservationId: true, subjective: true, objective: true, assessment: true, plan: true },
+        }),
+        firstSessionStarts(reservations.map((r) => r.patientId)),
+    ]);
+    const noteOf = new Map(notes.map((n) => [n.reservationId, n]));
+    const now = new Date();
+    const doctorOnly = session.user.role === "DOCTOR" ? session.user.id : null;
+    return NextResponse.json(
+        reservations.map((r) => ({
+            ...r,
+            noteDue:
+                (doctorOnly === null || r.doctorId === doctorOnly) &&
+                isNoteDue(r, noteOf.get(r.id) ?? null, now, isFirstSession(firstStarts, r)),
+        }))
+    );
+```
+
+5. **`src/app/components/SoapNotesDue.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+// rest of the day under Later. A row of doctor chips, each with its count,
+// shows everyone or one doctor. A doctor opens on their own sessions and can
+// write only those; a colleague's open read-only (TJ-062). A line under the
+```
+
+   with exactly:
+
+```tsx
+// rest of the day under Later. An admin gets a row of doctor chips, each with
+// its count, to show everyone or one doctor. A doctor sees only their own
+// sessions, so gets no chips; the server sends them nothing else, and leaves
+// out every patient's first session for both roles (TJ-081). A line under the
+```
+
+   b. Replace exactly:
+
+```tsx
+    // null until a chip is clicked: a doctor then starts on their own
+    // sessions, an admin on everyone's.
+    const [filter, setFilter] = useState<string | null>(null);
+```
+
+   with exactly:
+
+```tsx
+    // An admin's chip choice; null, everyone's, until one is clicked.
+    const [filter, setFilter] = useState<string | null>(null);
+```
+
+   c. Replace exactly:
+
+```tsx
+    const active = filter ?? (isDoctor && me?.id ? me.id : "all");
+```
+
+   with exactly:
+
+```tsx
+    const active = isDoctor && me?.id ? me.id : filter ?? "all";
+```
+
+   d. Replace exactly:
+
+```tsx
+    useEffect(() => {
+        fetch("/api/employees/doctors")
+            .then((res) => (res.ok ? res.json() : []))
+            .then((data) => setDoctors(Array.isArray(data) ? data.filter((d: Doctor & { status: string }) => d.status === "ACTIVE") : []))
+            .catch(() => {});
+    }, []);
+```
+
+   with exactly:
+
+```tsx
+    // The doctors are for the admin's chips only.
+    const role = me?.role;
+    useEffect(() => {
+        if (!role || role === "DOCTOR") return;
+        fetch("/api/employees/doctors")
+            .then((res) => (res.ok ? res.json() : []))
+            .then((data) => setDoctors(Array.isArray(data) ? data.filter((d: Doctor & { status: string }) => d.status === "ACTIVE") : []))
+            .catch(() => {});
+    }, [role]);
+```
+
+   e. Replace exactly:
+
+```tsx
+    const chips: { id: string; label: string; color?: string | null }[] = isDoctor && me?.id
+        ? [
+            { id: me.id, label: "Mine", color: doctors.find((d) => d.id === me.id)?.color ?? null },
+            { id: "all", label: "All doctors" },
+            ...doctors.filter((d) => d.id !== me.id).map((d) => ({ id: d.id, label: d.name, color: d.color })),
+        ]
+        : [
+```
+
+   with exactly:
+
+```tsx
+    const chips: { id: string; label: string; color?: string | null }[] = isDoctor
+        ? []
+        : [
+```
+
+   f. Replace exactly:
+
+```tsx
+    // (TJ-065); a doctor on the session page's SOAP tab, for their own
+    // sessions only. A colleague's session, or one whose doctor was deleted,
+    // opens read-only instead (TJ-062).
+```
+
+   with exactly:
+
+```tsx
+    // (TJ-065); a doctor on the session page's SOAP tab, for their own
+    // sessions only, which since TJ-081 are all a doctor is sent. Any other
+    // session, or one whose doctor was deleted, opens read-only (TJ-062).
+```
+
+   g. Replace exactly:
+
+```tsx
+            <div className="staff-soap-chips" role="group" aria-label="Doctor">
+                {chips.map((c) => {
+```
+
+   with exactly:
+
+```tsx
+            {chips.length > 0 && <div className="staff-soap-chips" role="group" aria-label="Doctor">
+                {chips.map((c) => {
+```
+
+   h. Replace exactly:
+
+```tsx
+                })}
+            </div>
+
+            {body}
+```
+
+   with exactly:
+
+```tsx
+                })}
+            </div>}
+
+            {body}
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0. If the only errors are under `.next/`, delete `.next/types` and `.next/dev` and re-run.
+2. `npm run build` — exit 0, and its route list includes `ƒ /api/reservations/soap-due`.
+3. Logic check, from the repo root; must print 21 `PASS` and exit 0:
+
+```bash
+npx tsx -e "import { hasSoapText as has, sessionEnd as end, isNoteDue as due, isFirstSession as first } from './src/lib/soapNote.ts'; import { ammanToday as today } from './src/lib/clinicHours.ts'; const s = (status: string, two = false) => ({ status, sessionTime: '2026-12-15T07:00:00.000Z', isTwoHours: two }); const blank = { subjective: '  ', objective: null, assessment: '', plan: null }; const note = { subjective: null, objective: null, assessment: null, plan: 'Continue' }; const at = (iso: string) => new Date(iso); const starts = new Map([[1, at('2026-12-15T07:00:00.000Z').getTime()]]); const cases: [string, boolean][] = [['no row is not written', has(null) === false], ['blank boxes are not written', has(blank) === false], ['one box is written', has(note) === true], ['one hour ends at 08:00Z', end('2026-12-15T07:00:00.000Z', false).toISOString() === '2026-12-15T08:00:00.000Z'], ['two hours end at 09:00Z', end('2026-12-15T07:00:00.000Z', true).toISOString() === '2026-12-15T09:00:00.000Z'], ['due the minute it ends', due(s('SCHEDULED'), null, at('2026-12-15T08:00:00.000Z')) === true], ['not due a minute before', due(s('SCHEDULED'), null, at('2026-12-15T07:59:00.000Z')) === false], ['two hours not due at 08:30Z', due(s('SCHEDULED', true), blank, at('2026-12-15T08:30:00.000Z')) === false], ['written is never due', due(s('SCHEDULED'), note, at('2026-12-16T00:00:00.000Z')) === false], ['cancelled is never due', due(s('CANCELLED'), null, at('2026-12-16T00:00:00.000Z')) === false], ['no show is never due', due(s('NO_SHOW'), null, at('2026-12-16T00:00:00.000Z')) === false], ['checked out is due too', due(s('CHECKED_OUT'), null, at('2026-12-16T00:00:00.000Z')) === true], ['Amman 23:59 is still the 15th', today(at('2026-12-15T20:59:00.000Z')) === '2026-12-15'], ['Amman 00:30 is the 16th', today(at('2026-12-15T21:30:00.000Z')) === '2026-12-16'], ['a first session is never due', due(s('SCHEDULED'), null, at('2026-12-16T00:00:00.000Z'), true) === false], ['a later session still falls due', due(s('SCHEDULED'), null, at('2026-12-16T00:00:00.000Z'), false) === true], ['first session found by string time', first(starts, { patientId: 1, sessionTime: '2026-12-15T07:00:00.000Z' }) === true], ['first session found by Date', first(starts, { patientId: 1, sessionTime: at('2026-12-15T07:00:00.000Z') }) === true], ['a later session is not first', first(starts, { patientId: 1, sessionTime: '2026-12-16T07:00:00.000Z' }) === false], ['another patient at that time is not first', first(starts, { patientId: 2, sessionTime: '2026-12-15T07:00:00.000Z' }) === false], ['a written first note still counts as written', has(note) === true]]; let bad = 0; for (const [name, ok] of cases) { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', name); } process.exit(bad ? 1 : 0);"
+```
+
+4. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/lib/firstSessions.ts` | `d5fda28be4570670c0faa05feb6b14541fff6c0e` |
+| `src/lib/soapNote.ts` | `b43c691013d6d2e731580f3a5a2b79f9535da7de` |
+| `src/app/api/reservations/soap-due/route.ts` | `5e0437b40d082fd72e5e18048bbe2e8cbac5cb00` |
+| `src/app/api/reservations/route.ts` | `45dcbb0dd1af92ecae0609c4824f260442192d45` |
+| `src/app/components/SoapNotesDue.tsx` | `1b431bf56fc02cddc29c6233d8ed313b88da39cd` |
+
+5. `git diff master --stat` — the 5 Scope files only.
+6. Runtime checks are **waived**, not passed: no dev server against the real database, no request to production. The planner previews with mocked data.
+
+**Done when:**
+- [ ] The 5 files match the blobs in Verification 4
+- [ ] Verification 1–5 pass, re-run by the planner
+- [ ] Previewed, and the user said OK before merge
