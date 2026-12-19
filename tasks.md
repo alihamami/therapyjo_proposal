@@ -204,7 +204,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-080c | The way in: menu item, badge and dashboard chip; a failed SOAP save says so | DONE — task commit `a4ebb69`, merged to `master` as `24f4ae8` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-notes-way-in` |
 | TJ-080d | The "No note" pill on schedule cards | DONE — task commit `328b3ca`, merged to `master` as `827f6aa` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-card-marker` |
 | TJ-081 | SOAP Notes: a first session needs no note; a doctor sees only their own | DONE — task commit `44fdf16`, merged to `master` as `59dd420` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `399506f`**, live-checked read-only; signed-in check owed | `feat/soap-due-scope` |
-| TJ-082 | Schedule: a doctor sees only their own; Noor Hamami and the admin see every doctor's | VISUAL REVIEW — task commit `6af736e`, planner-verified 2026-12-19; previewed; awaiting the user's OK to merge and push | `feat/own-schedule-only` |
+| TJ-082 | Schedule: a doctor sees only their own; Noor Hamami and the admin see every doctor's | DONE — task commit `6af736e`, merged to `master` as `e5455f6` with `--no-ff` on 2026-12-19 after the user's review ("Merge and push"); planner-verified and previewed; signed-in check owed | `feat/own-schedule-only` |
 
 ---
 
@@ -29484,7 +29484,7 @@ npx tsx -e "import { hasSoapText as has, sessionEnd as end, isNoteDue as due, is
 
 ### TJ-082 — Schedule: a doctor sees only their own; Noor Hamami and the admin see every doctor's
 
-- **Status:** VISUAL REVIEW, awaiting the user's OK to merge and push. Executed by a Sonnet executor at the user's request ("Yes, execute"): task commit `6af736e` on `feat/own-schedule-only`, from `6fa702e`. Planner-verified 2026-12-19 on the committed tip: one commit on the right parent; exactly the 4 Scope files; every blob equal to Verification 4; the tip differs from the previewed draft `888d16d` in `tasks.md` only; `tsc` 0, `next build --webpack` 0 (placeholder env values), 8 `PASS`, and the mocked preview's 31 request checks pass again on the same files. **Owed after the deploy, signed in:** as a doctor, only their own sessions, no doctor select and no colour key; as `noor`, every doctor and the select. Planned 2026-12-19 on `master` at `2d26841`, at the user's request the same day: "make it so that each doctor can only see their own schedules for the soul exception for noorhamami and the admin" (sole exception). The planner built it first in a throwaway worktree, and every file below is that build; Verification pins its blob hashes.
+- **Status:** DONE. Executed by a Sonnet executor at the user's request ("Yes, execute"): task commit `6af736e` on `feat/own-schedule-only`, from `6fa702e`. Planner-verified 2026-12-19 on the committed tip: one commit on the right parent; exactly the 4 Scope files; every blob equal to Verification 4; the tip differs from the previewed draft `888d16d` in `tasks.md` only; `tsc` 0, `next build --webpack` 0 (placeholder env values), 8 `PASS`, and the mocked preview's 31 request checks pass again on the same files. The user had the mocked preview and said "Merge and push". Merged to `master` with `--no-ff` as `e5455f6` on 2026-12-19; merged `master` differs from the verified commit in `tasks.md` only, so its gates stand. **Owed after the deploy, signed in:** as a doctor, only their own sessions, no doctor select and no colour key; as `noor`, every doctor and the select. Planned 2026-12-19 on `master` at `2d26841`, at the user's request the same day: "make it so that each doctor can only see their own schedules for the soul exception for noorhamami and the admin" (sole exception). The planner built it first in a throwaway worktree, and every file below is that build; Verification pins its blob hashes.
 - **Branch:** `feat/own-schedule-only`, cut from `master` at the commit that adds this pass.
 - **Supersedes TJ-058** (2026-10-12: the doctor dashboard opens on All Doctors) for every doctor but one.
 - **Why, and what changes:**
@@ -29727,6 +29727,6 @@ npx tsx -e "import { canViewAllSchedules as all, canWriteSession as write, sessi
 6. Runtime checks are **waived**, not passed: no dev server against the real database, no request to production. The planner previewed with mocked data.
 
 **Done when:**
-- [ ] The 4 files match the blobs in Verification 4
-- [ ] Verification 1–5 pass, re-run by the planner
-- [ ] Previewed, and the user said OK before merge
+- [x] The 4 files match the blobs in Verification 4
+- [x] Verification 1–5 pass, re-run by the planner
+- [x] Previewed, and the user said OK before merge
