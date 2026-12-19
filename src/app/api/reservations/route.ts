@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { canAccessClinical, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+import { canAccessClinical, canViewAllSchedules, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
 import { logPatientActivity } from "@/lib/audit";
 import { checkSessionTime } from "@/lib/clinicHours";
 import { isFirstSession, isNoteDue } from "@/lib/soapNote";
@@ -16,7 +16,13 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const dateStr = searchParams.get("date");
-    const doctorId = searchParams.get("doctorId");
+    // Whose schedule: anyone's for those who may see them all; for any other
+    // doctor always their own, whatever the request names. It applies to the
+    // day view and the month counts. The patient-only mode is a patient's
+    // history, not a schedule, and stays whole. (TJ-082)
+    const doctorId = canViewAllSchedules(session.user)
+        ? searchParams.get("doctorId")
+        : session.user.id;
     const patientId = searchParams.get("patientId");
     // For DatePicker: get counts for a full month
     const monthStr = searchParams.get("month"); // YYYY-MM format

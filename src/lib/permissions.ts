@@ -112,6 +112,35 @@ export function canWriteSession(
 }
 
 /**
+ * The doctors who may see every doctor's schedule, by User.id. One account:
+ * Noor Hamami's doctor login, "noor" (the admin login "noorhamami" is a
+ * separate account and passes by role). The id rather than the username, so
+ * renaming the login neither drops the exception nor hands it to whoever
+ * takes the old name. (TJ-082)
+ */
+const ALL_SCHEDULES_DOCTOR_IDS = ["cmu1wa7jt000004kz5np0lx2r"];
+
+/**
+ * May this user see every doctor's schedule: the day view and the date
+ * picker's counts?
+ *
+ * ADMIN and SECRETARY may: they book and run the calendar. A DOCTOR sees only
+ * the sessions booked under them, except the accounts named above. This is
+ * about the schedule, not a patient's record: any doctor may still read a
+ * patient's past sessions with a colleague from that patient's file (TJ-062).
+ * Seeing is not changing, either: canWriteSession still holds the excepted
+ * doctor to their own sessions, and sessionsHiddenFrom to days that have
+ * opened. User decision, 2026-12-19. (TJ-082)
+ */
+export function canViewAllSchedules(
+    user: Session["user"] | undefined | null
+): boolean {
+    if (!user) return false;
+    if (user.role === "ADMIN" || user.role === "SECRETARY") return true;
+    return user.role === "DOCTOR" && ALL_SCHEDULES_DOCTOR_IDS.includes(user.id);
+}
+
+/**
  * From which instant are sessions hidden from this user? null means none are.
  *
  * ADMIN and SECRETARY see every day: they book and run the calendar. Anyone
