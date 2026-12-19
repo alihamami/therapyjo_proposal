@@ -204,6 +204,7 @@ Two things that bear repeating here, because this is the file both agents open:
 | TJ-080c | The way in: menu item, badge and dashboard chip; a failed SOAP save says so | DONE — task commit `a4ebb69`, merged to `master` as `24f4ae8` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-notes-way-in` |
 | TJ-080d | The "No note" pill on schedule cards | DONE — task commit `328b3ca`, merged to `master` as `827f6aa` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `8245827`**, live-checked read-only; signed-in check owed | `feat/soap-card-marker` |
 | TJ-081 | SOAP Notes: a first session needs no note; a doctor sees only their own | DONE — task commit `44fdf16`, merged to `master` as `59dd420` with `--no-ff` on 2026-12-16 after the user's review ("Merge and push"); planner-verified and previewed; **pushed and deployed 2026-12-16 in `399506f`**, live-checked read-only; signed-in check owed | `feat/soap-due-scope` |
+| TJ-082 | Schedule: a doctor sees only their own; Noor Hamami and the admin see every doctor's | READY — planned 2026-12-19; drafted, gated and previewed by the planner | `feat/own-schedule-only` |
 
 ---
 
@@ -29476,5 +29477,256 @@ npx tsx -e "import { hasSoapText as has, sessionEnd as end, isNoteDue as due, is
 
 **Done when:**
 - [ ] The 5 files match the blobs in Verification 4
+- [ ] Verification 1–5 pass, re-run by the planner
+- [ ] Previewed, and the user said OK before merge
+
+---
+
+### TJ-082 — Schedule: a doctor sees only their own; Noor Hamami and the admin see every doctor's
+
+- **Status:** READY. Planned 2026-12-19 on `master` at `2d26841`, at the user's request the same day: "make it so that each doctor can only see their own schedules for the soul exception for noorhamami and the admin" (sole exception). The planner built it first in a throwaway worktree, and every file below is that build; Verification pins its blob hashes.
+- **Branch:** `feat/own-schedule-only`, cut from `master` at the commit that adds this pass.
+- **Supersedes TJ-058** (2026-10-12: the doctor dashboard opens on All Doctors) for every doctor but one.
+- **Why, and what changes:**
+  - **A doctor's schedule holds only the sessions booked under them.** The server decides: the day view and the month counts of `GET /api/reservations` filter by the signed-in doctor, whatever `doctorId` the request names. Their `/doctor` page loses the doctor select and the colour key, which have nothing left to choose or explain.
+  - **The exception is one account.** Read in the Supabase SQL editor on 2026-12-19 (`SELECT` on staff accounts only): Noor Hamami has two logins, `noorhamami`, the only `ADMIN`, and `noor`, a `DOCTOR` with 358 sessions. The admin passes by role; `noor` is named in `permissions.ts` by id, `cmu1wa7jt000004kz5np0lx2r` (checked by exact match). By id and not username: renaming the login neither drops the exception nor hands it to whoever takes the old name, and the id is already in the session, so `auth.ts` is untouched. If that account is ever deleted and recreated, the new id must be put here; until then it sees its own schedule only.
+  - **The secretary:** unchanged. They book for every doctor. The request is about doctors.
+- **Kept as they are, on purpose:**
+  - **A patient's history.** The patient file, and the past sessions on the session page (`?patientId=` with no date), still show a colleague's past sessions and SOAP notes, for continuity of care: user decision, 2026-10-12 (TJ-062, Q2). So `GET /api/reservations/[id]` still answers for a colleague's session, opened from that history.
+  - **What `noor` may do.** Seeing is not changing: colleagues' cards stay read-only to them (TJ-062), a day still opens at 09:30 and no later day shows (TJ-064), and SOAP notes due stay their own (TJ-081).
+
+**Planning pass:** 2026-12-19. Read in full: `src/lib/permissions.ts`, `src/lib/auth.ts`, `src/app/api/reservations/route.ts`, `[id]/route.ts`, `[id]/soap/route.ts`, `[id]/duplicate/route.ts`, `soap-due/route.ts`, `src/app/doctor/page.tsx`, `src/app/doctor/layout.tsx`, `src/app/components/DayHeader.tsx`, `DatePicker.tsx`. Read in part: `src/lib/auth.config.ts`, `src/app/api/patients/[id]/route.ts` (GET), `src/app/doctor/session/[id]/page.tsx`, `src/app/doctor/patients/[id]/page.tsx`.
+- **Confirmed: one route serves the schedule.** Every dashboard and the date picker read `GET /api/reservations`. `soap-due` already sends a doctor only their own (TJ-081).
+- **Confirmed: a tab left open across the deploy is safe.** Its request may still name a colleague or no doctor; the answer is the doctor's own sessions either way.
+- **Measured on the draft:** `tsc` 0; `next build --webpack` 0 (placeholder env values); the logic check in Verification 3, 8 `PASS`. A mocked preview ran the real pages and the real routes over invented sessions: **31 of 31** request checks passed (khaled, maya and omar each get only their own in the day view and the month counts, also when asking for another id or `all`; `noor`, the admin and the secretary get every doctor and can narrow to one; signed out is 401). On screen: no select and no key for khaled, both for `noor` and the admin, 375px with no overflow, no console errors.
+
+**Scope — touch only these:**
+- `src/lib/permissions.ts`
+- `src/app/api/reservations/route.ts`
+- `src/app/components/DayHeader.tsx`
+- `src/app/doctor/page.tsx`
+
+**Do not touch:** `src/lib/auth.ts`, `src/lib/auth.config.ts` and `prisma/schema.prisma`; the admin and secretary dashboards; the patient-only mode of `GET /api/reservations`, and its `POST`; `soap-due`. No schema change, no new dependency, and no database command of any kind (`prisma db push`, `migrate`, `seed`): the only database is production.
+
+**Instructions.** Each "replace" anchor below occurs exactly once in its file. Apply them in order. The working copies are CRLF: if a multi-line anchor does not match, apply the pairs with a script that normalises to LF, replaces, and writes CRLF back.
+
+1. **`src/lib/permissions.ts`**
+
+   a. Replace exactly:
+
+```ts
+/**
+ * From which instant are sessions hidden from this user? null means none are.
+```
+
+   with exactly:
+
+```ts
+/**
+ * The doctors who may see every doctor's schedule, by User.id. One account:
+ * Noor Hamami's doctor login, "noor" (the admin login "noorhamami" is a
+ * separate account and passes by role). The id rather than the username, so
+ * renaming the login neither drops the exception nor hands it to whoever
+ * takes the old name. (TJ-082)
+ */
+const ALL_SCHEDULES_DOCTOR_IDS = ["cmu1wa7jt000004kz5np0lx2r"];
+
+/**
+ * May this user see every doctor's schedule: the day view and the date
+ * picker's counts?
+ *
+ * ADMIN and SECRETARY may: they book and run the calendar. A DOCTOR sees only
+ * the sessions booked under them, except the accounts named above. This is
+ * about the schedule, not a patient's record: any doctor may still read a
+ * patient's past sessions with a colleague from that patient's file (TJ-062).
+ * Seeing is not changing, either: canWriteSession still holds the excepted
+ * doctor to their own sessions, and sessionsHiddenFrom to days that have
+ * opened. User decision, 2026-12-19. (TJ-082)
+ */
+export function canViewAllSchedules(
+    user: Session["user"] | undefined | null
+): boolean {
+    if (!user) return false;
+    if (user.role === "ADMIN" || user.role === "SECRETARY") return true;
+    return user.role === "DOCTOR" && ALL_SCHEDULES_DOCTOR_IDS.includes(user.id);
+}
+
+/**
+ * From which instant are sessions hidden from this user? null means none are.
+```
+
+2. **`src/app/api/reservations/route.ts`**
+
+   a. Replace exactly:
+
+```ts
+import { canAccessClinical, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+```
+
+   with exactly:
+
+```ts
+import { canAccessClinical, canViewAllSchedules, canViewPatientContact, sessionsHiddenFrom } from "@/lib/permissions";
+```
+
+   b. Replace exactly:
+
+```ts
+    const doctorId = searchParams.get("doctorId");
+    const patientId = searchParams.get("patientId");
+    // For DatePicker
+```
+
+   with exactly:
+
+```ts
+    // Whose schedule: anyone's for those who may see them all; for any other
+    // doctor always their own, whatever the request names. It applies to the
+    // day view and the month counts. The patient-only mode is a patient's
+    // history, not a schedule, and stays whole. (TJ-082)
+    const doctorId = canViewAllSchedules(session.user)
+        ? searchParams.get("doctorId")
+        : session.user.id;
+    const patientId = searchParams.get("patientId");
+    // For DatePicker
+```
+
+3. **`src/app/components/DayHeader.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+    /** The filter's choices after "All Doctors". */
+    doctorOptions: { value: string; label: string }[];
+```
+
+   with exactly:
+
+```tsx
+    /** The filter's choices after "All Doctors"; null hides the filter. */
+    doctorOptions: { value: string; label: string }[] | null;
+```
+
+   b. Replace exactly:
+
+```tsx
+                    <select
+                        className="staff-day-select"
+                        aria-label="Doctor"
+                        value={doctorFilter}
+                        onChange={(e) => onDoctorFilterChange(e.target.value)}
+                    >
+                        <option value="all">All Doctors</option>
+                        {doctorOptions.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                    </select>
+```
+
+   with exactly:
+
+```tsx
+                    {doctorOptions && (
+                        <select
+                            className="staff-day-select"
+                            aria-label="Doctor"
+                            value={doctorFilter}
+                            onChange={(e) => onDoctorFilterChange(e.target.value)}
+                        >
+                            <option value="all">All Doctors</option>
+                            {doctorOptions.map((o) => (
+                                <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                        </select>
+                    )}
+```
+
+4. **`src/app/doctor/page.tsx`**
+
+   a. Replace exactly:
+
+```tsx
+import { sessionsHiddenFrom } from "@/lib/permissions";
+```
+
+   with exactly:
+
+```tsx
+import { canViewAllSchedules, sessionsHiddenFrom } from "@/lib/permissions";
+```
+
+   b. Replace exactly:
+
+```tsx
+    // Opens on the whole clinic's schedule, the same as admin and secretary.
+    // The select below narrows it to the doctor's own, or to one colleague's.
+    // (TJ-058)
+    const [doctorFilter, setDoctorFilter] = useState("all");
+```
+
+   with exactly:
+
+```tsx
+    // A doctor sees their own schedule only: the server sends nothing else, so
+    // there is no doctor select and no colour key. The one doctor who may see
+    // every schedule, and an admin, get both and open on the whole clinic, the
+    // same as the admin and secretary dashboards. (TJ-058, TJ-082)
+    const seesAll = canViewAllSchedules(session?.user);
+    const [doctorFilter, setDoctorFilter] = useState("all");
+```
+
+   c. Replace exactly:
+
+```tsx
+    useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
+```
+
+   with exactly:
+
+```tsx
+    useEffect(() => { if (seesAll) fetchDoctors(); }, [seesAll, fetchDoctors]);
+```
+
+   d. Replace exactly:
+
+```tsx
+                doctorOptions={[
+                    ...(doctorId ? [{ value: doctorId, label: "My Schedule" }] : []),
+                    ...doctors.filter((d) => d.id !== doctorId).map((d) => ({ value: d.id, label: d.name })),
+                ]}
+```
+
+   with exactly:
+
+```tsx
+                doctorOptions={seesAll ? [
+                    ...(doctorId ? [{ value: doctorId, label: "My Schedule" }] : []),
+                    ...doctors.filter((d) => d.id !== doctorId).map((d) => ({ value: d.id, label: d.name })),
+                ] : null}
+```
+
+**Verification:**
+1. `npx tsc --noEmit --incremental false` — exit 0. If the only errors are under `.next/`, delete `.next/types` and `.next/dev` and re-run.
+2. `npm run build` — exit 0.
+3. Logic check, from the repo root; must print 8 `PASS` and exit 0:
+
+```bash
+npx tsx -e "import { canViewAllSchedules as all, canWriteSession as write, sessionsHiddenFrom as hidden } from './src/lib/permissions.ts'; const u = (role: string, id: string) => ({ role, id, canManageContent: false }) as never; const noor = u('DOCTOR', 'cmu1wa7jt000004kz5np0lx2r'); const cases: [string, boolean][] = [['nobody signed in', all(null) === false], ['admin sees all', all(u('ADMIN', 'a')) === true], ['secretary sees all', all(u('SECRETARY', 's')) === true], ['a doctor does not', all(u('DOCTOR', 'd')) === false], ['Noor (doctor) does', all(noor) === true], ['the id alone is not enough without the doctor role', all(u('OTHER', 'cmu1wa7jt000004kz5np0lx2r')) === false], ['Noor still cannot change a colleague session', write(noor, 'd') === false], ['Noor still waits for the day to open', hidden(noor) !== null]]; for (const [n, ok] of cases) console.log(ok ? 'PASS' : 'FAIL', n); process.exit(cases.every((c) => c[1]) ? 0 : 1)"
+```
+
+4. Blobs: `git rev-parse HEAD:<path>` must print, for each Scope file:
+
+| File | Blob |
+|---|---|
+| `src/lib/permissions.ts` | `4be047ebdeef4c43214ef7d03bc014993a52fe1c` |
+| `src/app/api/reservations/route.ts` | `427aec4d94e40cd57cdf4ae74e9db111e52d1145` |
+| `src/app/components/DayHeader.tsx` | `9e62c6dcf020da4c81da536fc3f7aeb4e537a3af` |
+| `src/app/doctor/page.tsx` | `794f51cf03c31d08fb0166cdc221c58f32bdd4bd` |
+
+5. `git diff master --stat` — the 4 Scope files only.
+6. Runtime checks are **waived**, not passed: no dev server against the real database, no request to production. The planner previewed with mocked data.
+
+**Done when:**
+- [ ] The 4 files match the blobs in Verification 4
 - [ ] Verification 1–5 pass, re-run by the planner
 - [ ] Previewed, and the user said OK before merge
