@@ -47,8 +47,8 @@ export default function DayHeader({
     onDateChange: (date: string) => void;
     doctorFilter: string;
     onDoctorFilterChange: (value: string) => void;
-    /** The filter's choices after "All Doctors". */
-    doctorOptions: { value: string; label: string }[];
+    /** The filter's choices after "All Doctors"; null hides the filter. */
+    doctorOptions: { value: string; label: string }[] | null;
     /** The page's own button, such as Add Reservation. */
     action?: React.ReactNode;
     /** The day's session statuses; null hides the summary. */
@@ -74,17 +74,19 @@ export default function DayHeader({
                     </div>
                 </div>
                 <div className="staff-day-tools">
-                    <select
-                        className="staff-day-select"
-                        aria-label="Doctor"
-                        value={doctorFilter}
-                        onChange={(e) => onDoctorFilterChange(e.target.value)}
-                    >
-                        <option value="all">All Doctors</option>
-                        {doctorOptions.map((o) => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
-                        ))}
-                    </select>
+                    {doctorOptions && (
+                        <select
+                            className="staff-day-select"
+                            aria-label="Doctor"
+                            value={doctorFilter}
+                            onChange={(e) => onDoctorFilterChange(e.target.value)}
+                        >
+                            <option value="all">All Doctors</option>
+                            {doctorOptions.map((o) => (
+                                <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                        </select>
+                    )}
                     {action}
                 </div>
             </div>

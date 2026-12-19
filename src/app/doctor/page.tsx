@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Calendar from "@/app/components/Calendar";
 import DayHeader, { formatDay, todayISO } from "@/app/components/DayHeader";
-import { sessionsHiddenFrom } from "@/lib/permissions";
+import { canViewAllSchedules, sessionsHiddenFrom } from "@/lib/permissions";
 import { SCHEDULE_OPEN_LABEL } from "@/lib/clinicHours";
 import { useConfirm } from "@/app/components/ConfirmDialog";
 import StaffSkeleton from "@/app/components/StaffSkeleton";
@@ -52,9 +52,11 @@ export default function DoctorDashboard() {
     const hiddenFrom = session ? sessionsHiddenFrom(session.user) : null;
     const dayLocked = hiddenFrom !== null && new Date(selectedDate) >= hiddenFrom;
 
-    // Opens on the whole clinic's schedule, the same as admin and secretary.
-    // The select below narrows it to the doctor's own, or to one colleague's.
-    // (TJ-058)
+    // A doctor sees their own schedule only: the server sends nothing else, so
+    // there is no doctor select and no colour key. The one doctor who may see
+    // every schedule, and an admin, get both and open on the whole clinic, the
+    // same as the admin and secretary dashboards. (TJ-058, TJ-082)
+    const seesAll = canViewAllSchedules(session?.user);
     const [doctorFilter, setDoctorFilter] = useState("all");
 
     // This doctor's SOAP notes on the day still unwritten once their session
@@ -83,7 +85,7 @@ export default function DoctorDashboard() {
         setLoading(false);
     }, [selectedDate, doctorFilter]);
 
-    useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
+    useEffect(() => { if (seesAll) fetchDoctors(); }, [seesAll, fetchDoctors]);
     useEffect(() => { fetchReservations(); }, [fetchReservations]);
 
     const handleStatusChange = async (id: number, status: string) => {
@@ -119,10 +121,10 @@ export default function DoctorDashboard() {
                 onDateChange={setSelectedDate}
                 doctorFilter={doctorFilter}
                 onDoctorFilterChange={setDoctorFilter}
-                doctorOptions={[
+                doctorOptions={seesAll ? [
                     ...(doctorId ? [{ value: doctorId, label: "My Schedule" }] : []),
                     ...doctors.filter((d) => d.id !== doctorId).map((d) => ({ value: d.id, label: d.name })),
-                ]}
+                ] : null}
                 statuses={dayLocked ? null : reservations.map((r) => r.status)}
                 extra={!dayLocked && soapDue > 0 && (
                     <Link href={`/doctor/soap-notes?date=${selectedDate}`} className="staff-day-chip staff-day-chip-warn">
